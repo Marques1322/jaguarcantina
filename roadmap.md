@@ -1,9 +1,10 @@
 # Gestão de Vendas
 
-- [ ] Aprovar o esquema do banco antes de criar tabelas — aguardando aprovação.
+- [x] Aprovar o esquema inicial do banco.
 - [ ] Receber referência do visual atual — este projeto contém apenas a tela inicial vazia.
-- [ ] Confirmar necessidade de perfil de usuário — aguardando resposta.
-- [ ] Login por e-mail e senha, acesso protegido e saída.
+- [ ] Revisar a proteção dos dados para acesso sem login — aguardando escolha de acesso.
+- [x] Não implementar login, conforme correção do usuário.
+- [x] Conectar Lovable Cloud pela integração nativa.
 - [ ] Cadastro, busca, edição e inativação de militares.
 - [ ] Cadastro de produtos e estoque opcional.
 - [ ] Registro e cancelamento de vendas.
