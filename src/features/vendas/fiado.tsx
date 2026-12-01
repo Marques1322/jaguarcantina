@@ -1,0 +1,388 @@
+import { useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import {
+  Ban,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  HandCoins,
+  LoaderCircle,
+  MessageCircle,
+  Search,
+  Send,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { supabase } from "@/integrations/supabase/client";
+import { CantinaLayout, Titulo } from "@/features/cadastros/layout";
+import {
+  atualizarMovimento,
+  configuracoesOptions,
+  extratoOptions,
+  saldosOptions,
+  type Configuracoes,
+  type Saldo,
+} from "./data";
+import { CancelarDialog } from "./cancelar";
+import {
+  formasRecebimento,
+  formatBRL,
+  formatDataHora,
+  linkWhatsApp,
+  mensagemDeErro,
+  montarMensagem,
+  parseValor,
+  somar,
+  type FormaRecebimento,
+} from "./utils";
+
+function cobranca(s: Saldo, cfg: Configuracoes) {
+  return linkWhatsApp(
+    s.telefone,
+    montarMensagem(cfg.mensagem_cobranca, {
+      posto: s.posto_graduacao,
+      nome_guerra: s.nome_guerra,
+      saldo: s.saldo,
+      chave_pix: cfg.chave_pix,
+    }),
+  );
+}
+
+export function FiadoPage() {
+  const { data: saldos } = useSuspenseQuery(saldosOptions());
+  const { data: cfg } = useSuspenseQuery(configuracoesOptions());
+  const [busca, setBusca] = useState("");
+  const [extrato, setExtrato] = useState<Saldo | null>(null);
+  const [sequencia, setSequencia] = useState<number | null>(null);
+
+  const t = busca.trim().toLowerCase();
+  const lista = t ? saldos.filter((s) => s.nome_guerra.toLowerCase().includes(t)) : saldos;
+  const total = somar(saldos.map((s) => s.saldo));
+  const atualSeq = sequencia !== null ? saldos[sequencia] : undefined;
+
+  return (
+    <CantinaLayout active="fiado">
+      <Titulo
+        rotulo="Movimento"
+        titulo="Fiado"
+        descricao="Saldos a receber, extrato, pagamentos e cobrança pelo WhatsApp."
+        acao={
+          <Button className="h-11" disabled={saldos.length === 0} onClick={() => setSequencia(0)}>
+            <Send /> Cobrar em sequência
+          </Button>
+        }
+      />
+      <div className="mt-8 flex items-center gap-3 border-y py-5">
+        <div className="grid size-11 place-items-center rounded-md bg-accent text-primary">
+          <HandCoins />
+        </div>
+        <div>
+          <span className="text-2xl font-semibold tabular-nums">{formatBRL(total)}</span>
+          <p className="text-xs text-muted-foreground">
+            a receber · {saldos.length} militar(es) com saldo
+          </p>
+        </div>
+      </div>
+      {!cfg.chave_pix && (
+        <p className="mt-4 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+          A chave Pix ainda não foi configurada. Defina em Configurações para ela aparecer na
+          mensagem de cobrança.
+        </p>
+      )}
+      <label className="relative my-6 block">
+        <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
+        <Input
+          aria-label="Buscar militar"
+          placeholder="Buscar por nome de guerra..."
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          className="h-10 bg-card pl-10"
+        />
+      </label>
+      <section className="border-t">
+        {lista.length === 0 ? (
+          <p className="py-20 text-center text-sm text-muted-foreground">
+            {saldos.length === 0 ? "Ninguém devendo. Cantina em dia!" : "Nenhum resultado."}
+          </p>
+        ) : (
+          lista.map((s) => (
+            <div
+              key={s.militar_id}
+              className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_140px_auto] items-center gap-3 border-b py-4"
+            >
+              <div>
+                <p className="font-semibold">{s.nome_guerra}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {s.posto_graduacao} · {s.telefone}
+                </p>
+                <p className="md:hidden mt-1 font-semibold tabular-nums text-destructive">
+                  {formatBRL(s.saldo)}
+                </p>
+              </div>
+              <span className="hidden md:block text-right font-semibold tabular-nums text-destructive">
+                {formatBRL(s.saldo)}
+              </span>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setExtrato(s)}>
+                  <FileText /> <span className="hidden sm:inline">Extrato</span>
+                </Button>
+                <Button asChild size="sm">
+                  <a href={cobranca(s, cfg)} target="_blank" rel="noreferrer">
+                    <MessageCircle /> <span className="hidden sm:inline">Cobrar</span>
+                  </a>
+                </Button>
+              </div>
+            </div>
+          ))
+        )}
+      </section>
+
+      {extrato && (
+        <ExtratoDialog saldo={extrato} cfg={cfg} onFechar={() => setExtrato(null)} />
+      )}
+
+      <Dialog open={sequencia !== null} onOpenChange={(v) => !v && setSequencia(null)}>
+        <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-md">
+          <DialogTitle>Cobrança em sequência</DialogTitle>
+          <DialogDescription>
+            Abra o WhatsApp de cada devedor e avance para o próximo.
+          </DialogDescription>
+          {atualSeq && sequencia !== null && (
+            <div className="grid gap-4">
+              <p className="text-xs text-muted-foreground">
+                {sequencia + 1} de {saldos.length}
+              </p>
+              <div className="rounded-md bg-accent p-4">
+                <p className="font-semibold">
+                  {atualSeq.posto_graduacao} {atualSeq.nome_guerra}
+                </p>
+                <p className="mt-1 text-2xl font-bold tabular-nums">{formatBRL(atualSeq.saldo)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{atualSeq.telefone}</p>
+              </div>
+              <Button asChild className="h-11">
+                <a
+                  href={cobranca(atualSeq, cfg)}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() =>
+                    setTimeout(
+                      () => setSequencia((i) => (i !== null && i + 1 < saldos.length ? i + 1 : i)),
+                      400,
+                    )
+                  }
+                >
+                  <MessageCircle /> Abrir WhatsApp e ir para o próximo
+                </a>
+              </Button>
+              <div className="flex justify-between">
+                <Button
+                  variant="outline"
+                  disabled={sequencia === 0}
+                  onClick={() => setSequencia(sequencia - 1)}
+                >
+                  <ChevronLeft /> Anterior
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={sequencia + 1 >= saldos.length}
+                  onClick={() => setSequencia(sequencia + 1)}
+                >
+                  Pular <ChevronRight />
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </CantinaLayout>
+  );
+}
+
+function ExtratoDialog({
+  saldo,
+  cfg,
+  onFechar,
+}: {
+  saldo: Saldo;
+  cfg: Configuracoes;
+  onFechar: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const { data: movimentos, isLoading, error } = useQuery(extratoOptions(saldo.militar_id));
+  const { data: saldos } = useSuspenseQuery(saldosOptions());
+  const atual = saldos.find((s) => s.militar_id === saldo.militar_id)?.saldo ?? 0;
+  const [valor, setValor] = useState("");
+  const [forma, setForma] = useState<FormaRecebimento>("dinheiro");
+  const [erro, setErro] = useState("");
+  const [cancelando, setCancelando] = useState<string | null>(null);
+  const [erroCancel, setErroCancel] = useState("");
+
+  const pagar = useMutation({
+    mutationFn: async () => {
+      const v = parseValor(valor);
+      if (!v || v <= 0) throw new Error("Informe um valor positivo.");
+      if (v > atual) throw new Error(`O valor é maior que o saldo devedor (${formatBRL(atual)}).`);
+      const r = await supabase.rpc("registrar_pagamento", {
+        p_militar_id: saldo.militar_id,
+        p_valor: v,
+        p_forma: forma,
+      });
+      if (r.error) throw new Error(mensagemDeErro(r.error));
+      return v;
+    },
+    onSuccess: async (v) => {
+      toast.success(`Pagamento de ${formatBRL(v)} registrado.`);
+      setValor("");
+      await atualizarMovimento(queryClient);
+    },
+    onError: (e) => setErro(mensagemDeErro(e)),
+  });
+
+  const cancelar = useMutation({
+    mutationFn: async ({ id, motivo }: { id: string; motivo: string }) => {
+      const r = await supabase.rpc("cancelar_pagamento", { p_pagamento_id: id, p_motivo: motivo });
+      if (r.error) throw new Error(mensagemDeErro(r.error));
+    },
+    onSuccess: async () => {
+      setCancelando(null);
+      toast.success("Pagamento cancelado.");
+      await atualizarMovimento(queryClient);
+    },
+    onError: (e) => setErroCancel(mensagemDeErro(e)),
+  });
+
+  function enviar(e: FormEvent) {
+    e.preventDefault();
+    setErro("");
+    pagar.mutate();
+  }
+
+  return (
+    <>
+      <Dialog open onOpenChange={(v) => !v && !pagar.isPending && onFechar()}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto max-w-[calc(100%-2rem)] sm:max-w-lg">
+          <DialogTitle>
+            Extrato · {saldo.posto_graduacao} {saldo.nome_guerra}
+          </DialogTitle>
+          <DialogDescription>
+            Saldo devedor atual:{" "}
+            <strong className="text-foreground tabular-nums">{formatBRL(atual)}</strong>
+          </DialogDescription>
+
+          {atual > 0 && (
+            <form onSubmit={enviar} className="grid gap-3 rounded-md border p-4">
+              <p className="text-sm font-semibold">Registrar pagamento</p>
+              <div className="grid grid-cols-[1fr_auto] gap-2">
+                <label className="relative">
+                  <span className="absolute left-3 top-2.5 text-sm text-muted-foreground">R$</span>
+                  <Input
+                    aria-label="Valor do pagamento"
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    value={valor}
+                    onChange={(e) => setValor(e.target.value)}
+                    className="h-10 pl-10 tabular-nums"
+                  />
+                </label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-10"
+                  onClick={() => setValor(atual.toFixed(2).replace(".", ","))}
+                >
+                  Tudo
+                </Button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {(Object.keys(formasRecebimento) as FormaRecebimento[]).map((f) => (
+                  <Button
+                    key={f}
+                    type="button"
+                    variant={forma === f ? "default" : "outline"}
+                    onClick={() => setForma(f)}
+                  >
+                    {formasRecebimento[f]}
+                  </Button>
+                ))}
+              </div>
+              {erro && (
+                <p role="alert" className="text-sm text-destructive">
+                  {erro}
+                </p>
+              )}
+              <Button type="submit" disabled={pagar.isPending || !valor.trim()}>
+                {pagar.isPending ? <LoaderCircle className="animate-spin" /> : <Check />}
+                Confirmar pagamento
+              </Button>
+            </form>
+          )}
+
+          <div className="flex gap-2">
+            <Button asChild variant="outline" className="flex-1">
+              <a href={cobranca({ ...saldo, saldo: atual }, cfg)} target="_blank" rel="noreferrer">
+                <MessageCircle /> Cobrar no WhatsApp
+              </a>
+            </Button>
+          </div>
+
+          <div className="border-t">
+            {isLoading ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">Carregando...</p>
+            ) : error ? (
+              <p className="py-6 text-center text-sm text-destructive">{error.message}</p>
+            ) : !movimentos || movimentos.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">Sem movimentos.</p>
+            ) : (
+              movimentos.map((m) => (
+                <div key={`${m.tipo}-${m.id}`} className="grid grid-cols-[1fr_auto] gap-2 border-b py-3">
+                  <div className={m.cancelado ? "text-muted-foreground" : ""}>
+                    <p className={`text-sm font-medium ${m.cancelado ? "line-through" : ""}`}>
+                      {m.tipo === "venda" ? "Compra fiado" : `Pagamento (${formasRecebimento[m.forma as FormaRecebimento] ?? m.forma})`}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatDataHora(m.data, cfg.fuso_horario)}
+                      {m.tipo === "venda" && m.descricao ? ` · ${m.descricao}` : ""}
+                    </p>
+                    {m.cancelado && (
+                      <p className="text-xs">Cancelado{m.motivo ? ` · ${m.motivo}` : ""}</p>
+                    )}
+                    {m.tipo === "pagamento" && !m.cancelado && (
+                      <button
+                        type="button"
+                        className="mt-1 inline-flex items-center gap-1 text-xs text-destructive hover:underline"
+                        onClick={() => {
+                          setErroCancel("");
+                          setCancelando(m.id);
+                        }}
+                      >
+                        <Ban className="size-3" /> Cancelar pagamento
+                      </button>
+                    )}
+                  </div>
+                  <span
+                    className={`text-sm font-semibold tabular-nums ${m.cancelado ? "line-through text-muted-foreground" : m.tipo === "venda" ? "text-destructive" : "text-primary"}`}
+                  >
+                    {m.tipo === "venda" ? "+" : "−"} {formatBRL(m.valor)}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+      <CancelarDialog
+        key={cancelando ?? "nenhum"}
+        aberto={cancelando !== null}
+        titulo="Cancelar pagamento"
+        descricao="O pagamento fica no extrato como cancelado e o valor volta ao saldo devedor."
+        pendente={cancelar.isPending}
+        erro={erroCancel}
+        onFechar={() => setCancelando(null)}
+        onConfirmar={(motivo) => cancelando && cancelar.mutate({ id: cancelando, motivo })}
+      />
+    </>
+  );
+}

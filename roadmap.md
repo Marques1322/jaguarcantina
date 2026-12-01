@@ -7,11 +7,11 @@
 - [x] Conectar Lovable Cloud pela integração nativa.
 - [x] Cadastro, busca, edição e inativação de militares.
 - [x] Cadastro de produtos e estoque opcional, sem preço fixo.
-- [ ] Valor de venda informado apenas no caixa, sem preço fixo no cadastro de produtos.
-- [ ] Registro e cancelamento de vendas.
-- [ ] A receber, extrato, pagamentos parciais e cobrança pelo WhatsApp.
-- [ ] Configurações da chave Pix e mensagem de cobrança.
-- [ ] Dashboard.
-- [ ] Relatórios, impressão e exportação CSV.
+- [x] Valor de venda informado apenas no caixa, sem preço fixo no cadastro de produtos.
+- [x] Registro e cancelamento de vendas.
+- [x] A receber, extrato, pagamentos parciais e cobrança pelo WhatsApp.
+- [x] Configurações da chave Pix e mensagem de cobrança.
+- [x] Dashboard.
+- [x] Relatórios, impressão e exportação CSV.
 
-Entrega atual concluída e verificada: cadastros de militares e produtos. As demais funcionalidades são etapas seguintes, uma por vez; o valor livre no caixa será implementado na etapa de vendas.
+Telas de caixa, vendas, fiado, configurações, dashboard e relatórios implementadas (ramo `vendas-fiado-relatorios`). Dependem das tabelas, view e funções descritas em `docs/banco-vendas.md`, que devem ser criadas pelo Lovable antes de juntar o ramo. Continua sem login.
