@@ -14,7 +14,72 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      militares: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          id: string
+          nome_completo: string | null
+          nome_guerra: string
+          pelotao_secao: string | null
+          posto_graduacao: string
+          telefone: string
+          updated_at: string
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          nome_completo?: string | null
+          nome_guerra: string
+          pelotao_secao?: string | null
+          posto_graduacao: string
+          telefone: string
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          nome_completo?: string | null
+          nome_guerra?: string
+          pelotao_secao?: string | null
+          posto_graduacao?: string
+          telefone?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      produtos: {
+        Row: {
+          ativo: boolean
+          categoria: string
+          created_at: string
+          estoque: number | null
+          id: string
+          nome: string
+          updated_at: string
+        }
+        Insert: {
+          ativo?: boolean
+          categoria: string
+          created_at?: string
+          estoque?: number | null
+          id?: string
+          nome: string
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          categoria?: string
+          created_at?: string
+          estoque?: number | null
+          id?: string
+          nome?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

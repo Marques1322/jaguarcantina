@@ -154,3 +154,35 @@
     color: var(--color-foreground);
   }
 }
+
+/* Cantina: neutral work surface, forest accents and charcoal navigation. */
+:root {
+  --radius: 0.5rem;
+  --background: oklch(0.975 0.003 150);
+  --foreground: oklch(0.25 0.014 150);
+  --card: oklch(1 0 0);
+  --primary: oklch(0.46 0.105 156);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.92 0.05 85);
+  --secondary-foreground: oklch(0.3 0.02 85);
+  --muted: oklch(0.94 0.004 150);
+  --muted-foreground: oklch(0.53 0.013 150);
+  --accent: oklch(0.94 0.025 156);
+  --accent-foreground: oklch(0.3 0.06 156);
+  --border: oklch(0.9 0.005 150);
+  --input: oklch(0.87 0.006 150);
+  --ring: oklch(0.57 0.1 156);
+  --sidebar: oklch(0.235 0.016 155);
+  --sidebar-foreground: oklch(0.95 0.004 150);
+  --sidebar-primary: oklch(0.8 0.1 150);
+  --sidebar-primary-foreground: oklch(0.24 0.03 155);
+  --sidebar-accent: oklch(0.32 0.027 155);
+  --sidebar-border: oklch(0.35 0.014 155);
+}
+@theme inline {
+  --font-sans: "Manrope", sans-serif;
+}
+body {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+}

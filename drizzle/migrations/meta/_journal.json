@@ -1,5 +1,13 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796089657229,
+      "tag": "0000_cadastros_cantina_sem_preco_fixo",
+      "breakpoints": true
+    }
+  ]
 }

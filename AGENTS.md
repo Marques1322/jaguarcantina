@@ -31,3 +31,6 @@ use the editor.
 
 ## Application architecture
 - Use the integration-generated Cloud clients and middleware rather than custom connection code, so preview and published deployments share the native configuration.
+
+- Public catalog routes load in the browser with the generated Cloud client and Query loader/suspense pairing; this keeps all access on native configuration without a custom server connection.
+- Keep catalog schemas and forms in src/features/cadastros and content entrypoints in src/routes; this shares validation between UI and tests.
