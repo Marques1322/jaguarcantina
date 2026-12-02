@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { FUSO_PADRAO, MENSAGEM_PADRAO, intervalo, type FormaPagamento } from "./utils";
+import { FUSO_PADRAO, MENSAGEM_PADRAO, formatBRL, intervalo, type FormaPagamento } from "./utils";
 
 export type Configuracoes = {
   chave_pix: string;
@@ -8,6 +8,7 @@ export type Configuracoes = {
   cidade_recebedor: string;
   mensagem_cobranca: string;
   fuso_horario: string;
+  acrescimo_fiado: number;
 };
 
 export const configuracoesOptions = () =>
@@ -22,6 +23,7 @@ export const configuracoesOptions = () =>
         cidade_recebedor: r.data?.cidade_recebedor ?? "",
         mensagem_cobranca: r.data?.mensagem_cobranca || MENSAGEM_PADRAO,
         fuso_horario: r.data?.fuso_horario || FUSO_PADRAO,
+        acrescimo_fiado: Number(r.data?.acrescimo_fiado ?? 1),
       };
     },
   });
@@ -39,7 +41,7 @@ export const caixaOptions = () =>
           .order("nome_guerra"),
         supabase
           .from("produtos")
-          .select("id, nome, categoria, estoque")
+          .select("id, nome, categoria, estoque, preco")
           .eq("ativo", true)
           .order("nome"),
       ]);
@@ -49,7 +51,7 @@ export const caixaOptions = () =>
   });
 
 const selectVenda =
-  "id, militar_id, forma_pagamento, total, status, created_at, cancelada_em, motivo_cancelamento, militares(posto_graduacao, nome_guerra), itens_venda(id, produto_nome, quantidade, preco_unitario, subtotal)";
+  "id, militar_id, forma_pagamento, total, acrescimo, status, created_at, cancelada_em, motivo_cancelamento, militares(posto_graduacao, nome_guerra), itens_venda(id, produto_nome, quantidade, preco_unitario, subtotal)";
 
 export const vendasOptions = (
   de: string,
@@ -149,7 +151,7 @@ export const extratoOptions = (militarId: string) =>
         supabase
           .from("vendas")
           .select(
-            "id, total, status, created_at, motivo_cancelamento, itens_venda(produto_nome, quantidade)",
+            "id, total, acrescimo, status, created_at, motivo_cancelamento, itens_venda(produto_nome, quantidade)",
           )
           .eq("militar_id", militarId)
           .eq("forma_pagamento", "fiado")
@@ -170,7 +172,9 @@ export const extratoOptions = (militarId: string) =>
           forma: "fiado",
           cancelado: x.status === "cancelada",
           motivo: x.motivo_cancelamento,
-          descricao: x.itens_venda.map((i) => `${i.quantidade}× ${i.produto_nome}`).join(", "),
+          descricao:
+            x.itens_venda.map((i) => `${i.quantidade}× ${i.produto_nome}`).join(", ") +
+            (Number(x.acrescimo) > 0 ? ` + acréscimo fiado ${formatBRL(x.acrescimo)}` : ""),
         })),
         ...p.data.map((x) => ({
           id: x.id,

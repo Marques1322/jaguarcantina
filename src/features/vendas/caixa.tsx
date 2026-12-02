@@ -59,7 +59,8 @@ export function CaixaPage() {
   }, [buscaMilitar, data.militares]);
 
   const subtotais = linhas.map((l) => (parseValor(l.valor) ?? 0) * l.quantidade);
-  const total = somar(subtotais);
+  const acrescimo = forma === "fiado" ? cfg.acrescimo_fiado : 0;
+  const total = somar([...subtotais, acrescimo]);
 
   function adicionar(p: (typeof data.produtos)[number]) {
     setErro("");
@@ -72,7 +73,13 @@ export function CaixaPage() {
         );
       return [
         ...atual,
-        { produto_id: p.id, produto_nome: p.nome, estoque: p.estoque, quantidade: 1, valor: "" },
+        {
+          produto_id: p.id,
+          produto_nome: p.nome,
+          estoque: p.estoque,
+          quantidade: 1,
+          valor: p.preco != null ? Number(p.preco).toFixed(2).replace(".", ",") : "",
+        },
       ];
     });
   }
@@ -122,7 +129,8 @@ export function CaixaPage() {
         ...(militarId ? { p_militar_id: militarId } : {}),
       });
       if (r.error) throw new Error(mensagemDeErro(r.error));
-      return { total: somar(itens.map((i) => i.preco_unitario * i.quantidade)), forma };
+      const extra = forma === "fiado" ? cfg.acrescimo_fiado : 0;
+      return { total: somar([...itens.map((i) => i.preco_unitario * i.quantidade), extra]), forma };
     },
     onSuccess: async (res) => {
       toast.success(`Venda registrada: ${formatBRL(res.total)} (${formasPagamento[res.forma]}).`);
@@ -143,12 +151,11 @@ export function CaixaPage() {
 
   return (
     <CantinaLayout active="caixa">
-      <Titulo
-        rotulo="Movimento"
-        titulo="Caixa"
-        descricao="Vendas da cantina"
-      />
-      <fieldset disabled={finalizar.isPending} className="mt-8 grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <Titulo rotulo="Movimento" titulo="Caixa" descricao="Vendas da cantina" />
+      <fieldset
+        disabled={finalizar.isPending}
+        className="mt-8 grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_400px]"
+      >
         <section className="min-w-0">
           <label className="relative block">
             <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
@@ -177,12 +184,21 @@ export function CaixaPage() {
                     key={p.id}
                     type="button"
                     variant="outline"
-                    disabled={esgotado || (p.estoque !== null && (linhas.find((l) => l.produto_id === p.id)?.quantidade ?? 0) >= p.estoque)}
+                    disabled={
+                      esgotado ||
+                      (p.estoque !== null &&
+                        (linhas.find((l) => l.produto_id === p.id)?.quantidade ?? 0) >= p.estoque)
+                    }
                     onClick={() => adicionar(p)}
                     className="h-auto min-h-28 min-w-0 flex-col items-start justify-start gap-0 whitespace-normal bg-card p-4 text-left hover:border-primary"
                   >
                     <Package className="size-5 text-primary" />
                     <p className="mt-2 font-semibold leading-tight">{p.nome}</p>
+                    {p.preco != null && (
+                      <p className="mt-1 text-base font-bold tabular-nums text-primary">
+                        {formatBRL(p.preco)}
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-muted-foreground">
                       {categorias[p.categoria as keyof typeof categorias] ?? p.categoria} ·{" "}
                       {p.estoque === null
@@ -300,7 +316,9 @@ export function CaixaPage() {
                       {formatBRL(subtotais[i])}
                     </span>
                     <label className="relative col-span-2">
-                      <span className="mb-1 block text-xs text-muted-foreground">Valor unitário</span>
+                      <span className="mb-1 block text-xs text-muted-foreground">
+                        Valor unitário
+                      </span>
                       <span className="absolute left-3 bottom-3 text-xs text-muted-foreground">
                         R$
                       </span>
@@ -348,7 +366,15 @@ export function CaixaPage() {
             )}
           </div>
 
-          <div className="mt-5 flex items-end justify-between border-t pt-4">
+          {acrescimo > 0 && (
+            <div className="mt-5 flex items-center justify-between border-t pt-3 text-sm">
+              <span className="text-muted-foreground">Acréscimo fiado</span>
+              <span className="tabular-nums">+ {formatBRL(acrescimo)}</span>
+            </div>
+          )}
+          <div
+            className={`flex items-end justify-between pt-4 ${acrescimo > 0 ? "mt-2" : "mt-5 border-t"}`}
+          >
             <span className="text-sm text-muted-foreground">Total</span>
             <span className="text-3xl font-bold tabular-nums">{formatBRL(total)}</span>
           </div>

@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { cadastrosOptions, PAGE_SIZE } from "./data";
-import { postos, categorias, militarSchema, produtoSchema } from "./schema";
+import { postos, categorias, militarSchema, produtoSchema, lerPreco } from "./schema";
 import { CantinaLayout } from "./layout";
 const selectClass =
   "h-10 w-full rounded-md border border-input bg-card px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
@@ -68,6 +68,7 @@ export function CadastroPage({ kind }: { kind: "militares" | "produtos" }) {
           nome: form.get("nome"),
           categoria: form.get("categoria"),
           estoque: stock === "" ? null : Number(stock),
+          preco: lerPreco(form.get("preco")),
           ativo,
         });
         const result = editing
@@ -257,6 +258,17 @@ export function CadastroPage({ kind }: { kind: "militares" | "produtos" }) {
                     <p className="font-semibold">{row.nome}</p>
                     <p className="text-xs text-muted-foreground mt-1">
                       {categorias[row.categoria as keyof typeof categorias]}
+                      {row.preco != null && (
+                        <>
+                          {" · "}
+                          <strong className="font-semibold text-foreground tabular-nums">
+                            {Number(row.preco).toLocaleString("pt-BR", {
+                              style: "currency",
+                              currency: "BRL",
+                            })}
+                          </strong>
+                        </>
+                      )}
                     </p>
                     <p className="md:hidden text-xs text-muted-foreground mt-1">
                       {row.estoque === null ? "Sem controle de estoque" : `${row.estoque} un.`} ·{" "}
@@ -379,6 +391,18 @@ export function CadastroPage({ kind }: { kind: "militares" | "produtos" }) {
                       </option>
                     ))}
                   </select>
+                </Field>
+                <Field label="Preço de venda (R$)">
+                  <Input
+                    name="preco"
+                    inputMode="decimal"
+                    placeholder="0,00 — vazio: informar no caixa"
+                    defaultValue={
+                      product?.preco != null
+                        ? Number(product.preco).toFixed(2).replace(".", ",")
+                        : ""
+                    }
+                  />
                 </Field>
                 <Field label="Estoque (opcional)">
                   <Input

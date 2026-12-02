@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { CantinaLayout, Titulo } from "@/features/cadastros/layout";
 import { configuracoesOptions } from "./data";
-import { MENSAGEM_PADRAO, fusos, mensagemDeErro, montarMensagem } from "./utils";
+import { MENSAGEM_PADRAO, fusos, mensagemDeErro, montarMensagem, parseValor } from "./utils";
 import { limparTexto } from "./pix";
 
 const selectClass =
@@ -22,6 +22,7 @@ export function ConfiguracoesPage() {
   const [cidade, setCidade] = useState(cfg.cidade_recebedor);
   const [mensagem, setMensagem] = useState(cfg.mensagem_cobranca);
   const [fuso, setFuso] = useState(cfg.fuso_horario);
+  const [acrescimo, setAcrescimo] = useState(cfg.acrescimo_fiado.toFixed(2).replace(".", ","));
   const [erro, setErro] = useState("");
 
   const salvar = useMutation({
@@ -31,6 +32,9 @@ export function ConfiguracoesPage() {
       const cidadeLimpa = limparTexto(cidade, 15);
       if (chave.trim() && (!nomeLimpo || !cidadeLimpa))
         throw new Error("Para gerar o QR Code Pix, informe também o nome e a cidade do recebedor.");
+      const extra = acrescimo.trim() === "" ? 0 : parseValor(acrescimo);
+      if (extra === null || !Number.isFinite(extra) || extra < 0)
+        throw new Error("Informe um acréscimo do fiado válido (ex.: 1,00 ou 0).");
       const r = await supabase.from("configuracoes").upsert({
         id: 1,
         chave_pix: chave.trim() || null,
@@ -38,6 +42,7 @@ export function ConfiguracoesPage() {
         cidade_recebedor: cidadeLimpa || null,
         mensagem_cobranca: mensagem.trim(),
         fuso_horario: fuso,
+        acrescimo_fiado: Math.round(extra * 100) / 100,
       });
       if (r.error) throw new Error("Não foi possível salvar. Tente novamente.");
     },
@@ -102,6 +107,19 @@ export function ConfiguracoesPage() {
             />
           </label>
         </div>
+        <label className="grid gap-2 text-sm font-medium sm:max-w-xs">
+          Acréscimo nas vendas fiado (R$)
+          <Input
+            value={acrescimo}
+            inputMode="decimal"
+            onChange={(e) => setAcrescimo(e.target.value)}
+            placeholder="1,00"
+            className="h-10 bg-card"
+          />
+          <span className="text-xs font-normal text-muted-foreground">
+            Somado uma vez ao total de cada venda fiado. Use 0 para não cobrar.
+          </span>
+        </label>
         <div className="grid gap-2 text-sm font-medium">
           <div className="flex items-center justify-between">
             <label htmlFor="mensagem">Mensagem de cobrança (WhatsApp)</label>

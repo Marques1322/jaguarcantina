@@ -19,6 +19,7 @@ export type Database = {
           chave_pix: string | null
           cidade_recebedor: string | null
           fuso_horario: string
+          acrescimo_fiado: number
           id: number
           mensagem_cobranca: string | null
           nome_recebedor: string | null
@@ -29,6 +30,7 @@ export type Database = {
           chave_pix?: string | null
           cidade_recebedor?: string | null
           fuso_horario?: string
+          acrescimo_fiado?: number
           id?: number
           mensagem_cobranca?: string | null
           nome_recebedor?: string | null
@@ -38,6 +40,7 @@ export type Database = {
           chave_pix?: string | null
           cidade_recebedor?: string | null
           fuso_horario?: string
+          acrescimo_fiado?: number
           id?: number
           mensagem_cobranca?: string | null
           nome_recebedor?: string | null
@@ -183,6 +186,7 @@ export type Database = {
           categoria: string
           created_at: string
           estoque: number | null
+          preco: number | null
           id: string
           nome: string
           updated_at: string
@@ -193,6 +197,7 @@ export type Database = {
           categoria: string
           created_at?: string
           estoque?: number | null
+          preco?: number | null
           id?: string
           nome: string
           updated_at?: string
@@ -202,6 +207,7 @@ export type Database = {
           categoria?: string
           created_at?: string
           estoque?: number | null
+          preco?: number | null
           id?: string
           nome?: string
           updated_at?: string
@@ -216,6 +222,7 @@ export type Database = {
           id: string
           militar_id: string | null
           motivo_cancelamento: string | null
+          acrescimo: number
           status: string
           total: number
         }
@@ -227,6 +234,7 @@ export type Database = {
           id?: string
           militar_id?: string | null
           motivo_cancelamento?: string | null
+          acrescimo?: number
           status?: string
           total?: number
         }
@@ -237,6 +245,7 @@ export type Database = {
           id?: string
           militar_id?: string | null
           motivo_cancelamento?: string | null
+          acrescimo?: number
           status?: string
           total?: number
         }

@@ -75,15 +75,32 @@ export function VendasPage() {
       <div className="my-6 grid gap-3 grid-cols-2 sm:grid-cols-4">
         <label className="grid gap-1 text-xs text-muted-foreground">
           De
-          <Input type="date" value={de} max={hoje} onChange={(e) => e.target.value && setDe(e.target.value)} className="h-10 bg-card" />
+          <Input
+            type="date"
+            value={de}
+            max={hoje}
+            onChange={(e) => e.target.value && setDe(e.target.value)}
+            className="h-10 bg-card"
+          />
         </label>
         <label className="grid gap-1 text-xs text-muted-foreground">
           Até
-          <Input type="date" value={ate} min={de} max={hoje} onChange={(e) => e.target.value && setAte(e.target.value)} className="h-10 bg-card" />
+          <Input
+            type="date"
+            value={ate}
+            min={de}
+            max={hoje}
+            onChange={(e) => e.target.value && setAte(e.target.value)}
+            className="h-10 bg-card"
+          />
         </label>
         <label className="grid gap-1 text-xs text-muted-foreground">
           Forma
-          <select className={selectClass} value={forma} onChange={(e) => setForma(e.target.value as FormaPagamento | "")}>
+          <select
+            className={selectClass}
+            value={forma}
+            onChange={(e) => setForma(e.target.value as FormaPagamento | "")}
+          >
             <option value="">Todas</option>
             {Object.entries(formasPagamento).map(([k, v]) => (
               <option key={k} value={k}>
@@ -94,7 +111,11 @@ export function VendasPage() {
         </label>
         <label className="grid gap-1 text-xs text-muted-foreground">
           Situação
-          <select className={selectClass} value={status} onChange={(e) => setStatus(e.target.value as "ativa" | "cancelada" | "")}>
+          <select
+            className={selectClass}
+            value={status}
+            onChange={(e) => setStatus(e.target.value as "ativa" | "cancelada" | "")}
+          >
             <option value="">Todas</option>
             <option value="ativa">Válidas</option>
             <option value="cancelada">Canceladas</option>
@@ -119,8 +140,12 @@ export function VendasPage() {
                   aria-expanded={expandida}
                 >
                   <div>
-                    <p className={`font-semibold ${cancelada ? "line-through text-muted-foreground" : ""}`}>
-                      {v.militares ? `${v.militares.posto_graduacao} ${v.militares.nome_guerra}` : "Avulso"}
+                    <p
+                      className={`font-semibold ${cancelada ? "line-through text-muted-foreground" : ""}`}
+                    >
+                      {v.militares
+                        ? `${v.militares.posto_graduacao} ${v.militares.nome_guerra}`
+                        : "Avulso"}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {formatDataHora(v.created_at, cfg.fuso_horario)} ·{" "}
@@ -128,10 +153,14 @@ export function VendasPage() {
                       {cancelada ? " · Cancelada" : ""}
                     </p>
                   </div>
-                  <span className={`font-semibold tabular-nums ${cancelada ? "line-through text-muted-foreground" : ""}`}>
+                  <span
+                    className={`font-semibold tabular-nums ${cancelada ? "line-through text-muted-foreground" : ""}`}
+                  >
                     {formatBRL(v.total)}
                   </span>
-                  <ChevronDown className={`size-4 transition-transform ${expandida ? "rotate-180" : ""}`} />
+                  <ChevronDown
+                    className={`size-4 transition-transform ${expandida ? "rotate-180" : ""}`}
+                  />
                 </button>
                 {expandida && (
                   <div className="mt-3 rounded-md bg-muted/50 p-3 text-sm">
@@ -139,14 +168,23 @@ export function VendasPage() {
                       <div key={i.id} className="flex justify-between py-1">
                         <span>
                           {i.quantidade}× {i.produto_nome}{" "}
-                          <span className="text-muted-foreground">({formatBRL(i.preco_unitario)})</span>
+                          <span className="text-muted-foreground">
+                            ({formatBRL(i.preco_unitario)})
+                          </span>
                         </span>
                         <span className="tabular-nums">{formatBRL(i.subtotal)}</span>
                       </div>
                     ))}
+                    {Number(v.acrescimo) > 0 && (
+                      <div className="flex justify-between py-1 text-muted-foreground">
+                        <span>Acréscimo fiado</span>
+                        <span className="tabular-nums">{formatBRL(v.acrescimo)}</span>
+                      </div>
+                    )}
                     {cancelada ? (
                       <p className="mt-2 text-xs text-muted-foreground">
-                        Cancelada em {v.cancelada_em ? formatDataHora(v.cancelada_em, cfg.fuso_horario) : "—"}
+                        Cancelada em{" "}
+                        {v.cancelada_em ? formatDataHora(v.cancelada_em, cfg.fuso_horario) : "—"}
                         {v.motivo_cancelamento ? ` · Motivo: ${v.motivo_cancelamento}` : ""}
                       </p>
                     ) : (
