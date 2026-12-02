@@ -80,12 +80,197 @@ export type Database = {
         }
         Relationships: []
       }
+      configuracoes: {
+        Row: {
+          chave_pix: string | null
+          cidade_recebedor: string | null
+          fuso_horario: string
+          id: number
+          mensagem_cobranca: string | null
+          nome_recebedor: string | null
+          updated_at: string
+        }
+        Insert: {
+          chave_pix?: string | null
+          cidade_recebedor?: string | null
+          fuso_horario?: string
+          id?: number
+          mensagem_cobranca?: string | null
+          nome_recebedor?: string | null
+          updated_at?: string
+        }
+        Update: {
+          chave_pix?: string | null
+          cidade_recebedor?: string | null
+          fuso_horario?: string
+          id?: number
+          mensagem_cobranca?: string | null
+          nome_recebedor?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      itens_venda: {
+        Row: {
+          id: string
+          preco_unitario: number
+          produto_id: string
+          produto_nome: string
+          quantidade: number
+          subtotal: number
+          venda_id: string
+        }
+        Insert: {
+          id?: string
+          preco_unitario: number
+          produto_id: string
+          produto_nome: string
+          quantidade: number
+          subtotal: number
+          venda_id: string
+        }
+        Update: {
+          id?: string
+          preco_unitario?: number
+          produto_id?: string
+          produto_nome?: string
+          quantidade?: number
+          subtotal?: number
+          venda_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "itens_venda_produto_id_fkey"
+            columns: ["produto_id"]
+            isOneToOne: false
+            referencedRelation: "produtos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "itens_venda_venda_id_fkey"
+            columns: ["venda_id"]
+            isOneToOne: false
+            referencedRelation: "vendas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pagamentos: {
+        Row: {
+          cancelado_em: string | null
+          created_at: string
+          forma: string
+          id: string
+          militar_id: string
+          motivo_cancelamento: string | null
+          status: string
+          valor: number
+        }
+        Insert: {
+          cancelado_em?: string | null
+          created_at?: string
+          forma: string
+          id?: string
+          militar_id: string
+          motivo_cancelamento?: string | null
+          status?: string
+          valor: number
+        }
+        Update: {
+          cancelado_em?: string | null
+          created_at?: string
+          forma?: string
+          id?: string
+          militar_id?: string
+          motivo_cancelamento?: string | null
+          status?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pagamentos_militar_id_fkey"
+            columns: ["militar_id"]
+            isOneToOne: false
+            referencedRelation: "militares"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendas: {
+        Row: {
+          cancelada_em: string | null
+          created_at: string
+          forma_pagamento: string
+          id: string
+          militar_id: string | null
+          motivo_cancelamento: string | null
+          status: string
+          total: number
+        }
+        Insert: {
+          cancelada_em?: string | null
+          created_at?: string
+          forma_pagamento: string
+          id?: string
+          militar_id?: string | null
+          motivo_cancelamento?: string | null
+          status?: string
+          total?: number
+        }
+        Update: {
+          cancelada_em?: string | null
+          created_at?: string
+          forma_pagamento?: string
+          id?: string
+          militar_id?: string | null
+          motivo_cancelamento?: string | null
+          status?: string
+          total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendas_militar_id_fkey"
+            columns: ["militar_id"]
+            isOneToOne: false
+            referencedRelation: "militares"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
-      [_ in never]: never
+      saldos_fiado: {
+        Row: {
+          ativo: boolean | null
+          militar_id: string | null
+          nome_guerra: string | null
+          posto_graduacao: string | null
+          saldo: number | null
+          telefone: string | null
+          total_fiado: number | null
+          total_pago: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
-      [_ in never]: never
+      cancelar_pagamento: {
+        Args: { p_motivo: string; p_pagamento_id: string }
+        Returns: undefined
+      }
+      cancelar_venda: {
+        Args: { p_motivo: string; p_venda_id: string }
+        Returns: undefined
+      }
+      registrar_pagamento: {
+        Args: { p_forma: string; p_militar_id: string; p_valor: number }
+        Returns: string
+      }
+      registrar_venda: {
+        Args: { p_forma: string; p_itens: Json; p_militar_id?: string }
+        Returns: string
+      }
+      saldo_militar: { Args: { p_militar_id: string }; Returns: number }
     }
     Enums: {
       [_ in never]: never

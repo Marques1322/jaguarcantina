@@ -8,6 +8,13 @@
       "when": 1796089657229,
       "tag": "0000_cadastros_cantina_sem_preco_fixo",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796256000000,
+      "tag": "0001_vendas_fiado_configuracoes_pix",
+      "breakpoints": true
     }
   ]
 }
