@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { CantinaLayout, Titulo } from "@/features/cadastros/layout";
 import { configuracoesOptions } from "./data";
 import { MENSAGEM_PADRAO, fusos, mensagemDeErro, montarMensagem } from "./utils";
+import { limparTexto } from "./pix";
 
 const selectClass =
   "h-10 w-full rounded-md border border-input bg-card px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
@@ -17,6 +18,8 @@ export function ConfiguracoesPage() {
   const { data: cfg } = useSuspenseQuery(configuracoesOptions());
   const queryClient = useQueryClient();
   const [chave, setChave] = useState(cfg.chave_pix);
+  const [nome, setNome] = useState(cfg.nome_recebedor);
+  const [cidade, setCidade] = useState(cfg.cidade_recebedor);
   const [mensagem, setMensagem] = useState(cfg.mensagem_cobranca);
   const [fuso, setFuso] = useState(cfg.fuso_horario);
   const [erro, setErro] = useState("");
@@ -24,9 +27,15 @@ export function ConfiguracoesPage() {
   const salvar = useMutation({
     mutationFn: async () => {
       if (!mensagem.trim()) throw new Error("Escreva a mensagem de cobrança.");
+      const nomeLimpo = limparTexto(nome, 25);
+      const cidadeLimpa = limparTexto(cidade, 15);
+      if (chave.trim() && (!nomeLimpo || !cidadeLimpa))
+        throw new Error("Para gerar o QR Code Pix, informe também o nome e a cidade do recebedor.");
       const r = await supabase.from("configuracoes").upsert({
         id: 1,
         chave_pix: chave.trim() || null,
+        nome_recebedor: nomeLimpo || null,
+        cidade_recebedor: cidadeLimpa || null,
         mensagem_cobranca: mensagem.trim(),
         fuso_horario: fuso,
       });
@@ -68,11 +77,40 @@ export function ConfiguracoesPage() {
             placeholder="CPF, telefone, e-mail ou chave aleatória"
             className="h-10 bg-card"
           />
+          <span className="text-xs font-normal text-muted-foreground">
+            Telefone no formato +55 DDD número (ex.: +5561999998888).
+          </span>
         </label>
+        <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
+          <label className="grid gap-2 text-sm font-medium">
+            Nome do recebedor (QR Code Pix)
+            <Input
+              value={nome}
+              maxLength={25}
+              onChange={(e) => setNome(e.target.value)}
+              placeholder="Como está na conta Pix"
+              className="h-10 bg-card"
+            />
+          </label>
+          <label className="grid gap-2 text-sm font-medium">
+            Cidade
+            <Input
+              value={cidade}
+              maxLength={15}
+              onChange={(e) => setCidade(e.target.value)}
+              className="h-10 bg-card"
+            />
+          </label>
+        </div>
         <div className="grid gap-2 text-sm font-medium">
           <div className="flex items-center justify-between">
             <label htmlFor="mensagem">Mensagem de cobrança (WhatsApp)</label>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setMensagem(MENSAGEM_PADRAO)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setMensagem(MENSAGEM_PADRAO)}
+            >
               <RotateCcw /> Padrão
             </Button>
           </div>

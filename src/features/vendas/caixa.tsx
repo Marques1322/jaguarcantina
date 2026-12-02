@@ -6,6 +6,7 @@ import {
   Minus,
   Package,
   Plus,
+  QrCode,
   Search,
   ShoppingCart,
   Trash2,
@@ -18,7 +19,9 @@ import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { CantinaLayout, Titulo } from "@/features/cadastros/layout";
 import { categorias } from "@/features/cadastros/schema";
-import { atualizarMovimento, caixaOptions } from "./data";
+import { atualizarMovimento, caixaOptions, configuracoesOptions } from "./data";
+import { gerarPixCopiaECola, gerarTxid } from "./pix";
+import { PixDialog } from "./pix-dialog";
 import {
   formasPagamento,
   formatBRL,
@@ -38,6 +41,9 @@ type Linha = {
 
 export function CaixaPage() {
   const { data } = useSuspenseQuery(caixaOptions());
+  const { data: cfg } = useSuspenseQuery(configuracoesOptions());
+  const [pix, setPix] = useState<{ payload: string; valor: number } | null>(null);
+  const pixConfigurado = Boolean(cfg.chave_pix && cfg.nome_recebedor && cfg.cidade_recebedor);
   const queryClient = useQueryClient();
   const [buscaProduto, setBuscaProduto] = useState("");
   const [buscaMilitar, setBuscaMilitar] = useState("");
@@ -86,19 +92,45 @@ export function CaixaPage() {
     if (!id && forma === "fiado") setForma("dinheiro");
   }
 
+  function montarItens() {
+    if (linhas.length === 0) throw new Error("Adicione ao menos um produto.");
+    const itens = linhas.map((l) => {
+      const preco = parseValor(l.valor);
+      if (!preco || preco <= 0) throw new Error(`Informe o valor de "${l.produto_nome}".`);
+      if (!Number.isInteger(l.quantidade) || l.quantidade <= 0)
+        throw new Error(`Quantidade inválida em "${l.produto_nome}".`);
+      if (l.estoque !== null && l.quantidade > l.estoque)
+        throw new Error(`Estoque insuficiente de "${l.produto_nome}" (restam ${l.estoque}).`);
+      return { produto_id: l.produto_id, quantidade: l.quantidade, preco_unitario: preco };
+    });
+    if (forma === "fiado" && !militarId) throw new Error("Venda fiado exige um militar.");
+    return itens;
+  }
+
+  function aoFinalizar() {
+    setErro("");
+    if (forma !== "pix") return finalizar.mutate();
+    try {
+      const itens = montarItens();
+      if (!pixConfigurado)
+        throw new Error("Configure a chave Pix, o nome e a cidade do recebedor em Configurações.");
+      const valor = somar(itens.map((i) => i.preco_unitario * i.quantidade));
+      const payload = gerarPixCopiaECola({
+        chave: cfg.chave_pix,
+        nome: cfg.nome_recebedor,
+        cidade: cfg.cidade_recebedor,
+        valor,
+        txid: gerarTxid(),
+      });
+      setPix({ payload, valor });
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    }
+  }
+
   const finalizar = useMutation({
     mutationFn: async () => {
-      if (linhas.length === 0) throw new Error("Adicione ao menos um produto.");
-      const itens = linhas.map((l) => {
-        const preco = parseValor(l.valor);
-        if (!preco || preco <= 0) throw new Error(`Informe o valor de "${l.produto_nome}".`);
-        if (!Number.isInteger(l.quantidade) || l.quantidade <= 0)
-          throw new Error(`Quantidade inválida em "${l.produto_nome}".`);
-        if (l.estoque !== null && l.quantidade > l.estoque)
-          throw new Error(`Estoque insuficiente de "${l.produto_nome}" (restam ${l.estoque}).`);
-        return { produto_id: l.produto_id, quantidade: l.quantidade, preco_unitario: preco };
-      });
-      if (forma === "fiado" && !militarId) throw new Error("Venda fiado exige um militar.");
+      const itens = montarItens();
       const r = await supabase.rpc("registrar_venda", {
         p_forma: forma,
         p_itens: itens,
@@ -113,9 +145,13 @@ export function CaixaPage() {
       setMilitarId(null);
       setForma("dinheiro");
       setErro("");
+      setPix(null);
       await atualizarMovimento(queryClient);
     },
-    onError: (e) => setErro(mensagemDeErro(e)),
+    onError: (e) => {
+      setPix(null);
+      setErro(mensagemDeErro(e));
+    },
   });
 
   return (
@@ -157,7 +193,11 @@ export function CaixaPage() {
                     <p className="mt-2 font-semibold leading-tight">{p.nome}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {categorias[p.categoria as keyof typeof categorias] ?? p.categoria} ·{" "}
-                      {p.estoque === null ? "sem controle" : esgotado ? "esgotado" : `${p.estoque} un.`}
+                      {p.estoque === null
+                        ? "sem controle"
+                        : esgotado
+                          ? "esgotado"
+                          : `${p.estoque} un.`}
                     </p>
                   </button>
                 );
@@ -264,7 +304,9 @@ export function CaixaPage() {
                       </Button>
                     </div>
                     <label className="relative">
-                      <span className="absolute left-2 top-2 text-xs text-muted-foreground">R$</span>
+                      <span className="absolute left-2 top-2 text-xs text-muted-foreground">
+                        R$
+                      </span>
                       <Input
                         aria-label={`Valor unitário de ${l.produto_nome}`}
                         inputMode="decimal"
@@ -304,6 +346,11 @@ export function CaixaPage() {
                 Cliente avulso: somente dinheiro ou Pix.
               </p>
             )}
+            {forma === "pix" && !pixConfigurado && (
+              <p className="mt-2 text-xs text-destructive">
+                Pix sem configuração: preencha chave, nome e cidade em Configurações.
+              </p>
+            )}
           </div>
 
           <div className="mt-5 flex items-end justify-between border-t pt-4">
@@ -318,16 +365,27 @@ export function CaixaPage() {
           <Button
             className="mt-4 h-12 w-full text-base"
             disabled={finalizar.isPending || linhas.length === 0}
-            onClick={() => {
-              setErro("");
-              finalizar.mutate();
-            }}
+            onClick={aoFinalizar}
           >
-            {finalizar.isPending ? <LoaderCircle className="animate-spin" /> : <Check />}
-            Finalizar venda
+            {finalizar.isPending ? (
+              <LoaderCircle className="animate-spin" />
+            ) : forma === "pix" ? (
+              <QrCode />
+            ) : (
+              <Check />
+            )}
+            {forma === "pix" ? "Gerar QR Code Pix" : "Finalizar venda"}
           </Button>
         </aside>
       </div>
+      <PixDialog
+        open={pix !== null}
+        onOpenChange={(aberto) => !aberto && setPix(null)}
+        payload={pix?.payload ?? ""}
+        valor={pix?.valor ?? 0}
+        pending={finalizar.isPending}
+        onConfirm={() => finalizar.mutate()}
+      />
     </CantinaLayout>
   );
 }

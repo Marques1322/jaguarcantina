@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CaixaPage } from "@/features/vendas/caixa";
-import { caixaOptions } from "@/features/vendas/data";
+import { caixaOptions, configuracoesOptions } from "@/features/vendas/data";
 export const Route = createFileRoute("/caixa")({
   ssr: false,
   head: () => ({
@@ -13,6 +13,10 @@ export const Route = createFileRoute("/caixa")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(caixaOptions()),
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.ensureQueryData(caixaOptions()),
+      context.queryClient.ensureQueryData(configuracoesOptions()),
+    ]),
   component: CaixaPage,
 });

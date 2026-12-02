@@ -2,7 +2,13 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { FUSO_PADRAO, MENSAGEM_PADRAO, intervalo, type FormaPagamento } from "./utils";
 
-export type Configuracoes = { chave_pix: string; mensagem_cobranca: string; fuso_horario: string };
+export type Configuracoes = {
+  chave_pix: string;
+  nome_recebedor: string;
+  cidade_recebedor: string;
+  mensagem_cobranca: string;
+  fuso_horario: string;
+};
 
 export const configuracoesOptions = () =>
   queryOptions({
@@ -12,6 +18,8 @@ export const configuracoesOptions = () =>
       if (r.error) throw new Error("Não foi possível carregar as configurações.");
       return {
         chave_pix: r.data?.chave_pix ?? "",
+        nome_recebedor: r.data?.nome_recebedor ?? "",
+        cidade_recebedor: r.data?.cidade_recebedor ?? "",
         mensagem_cobranca: r.data?.mensagem_cobranca || MENSAGEM_PADRAO,
         fuso_horario: r.data?.fuso_horario || FUSO_PADRAO,
       };
@@ -75,7 +83,9 @@ export const pagamentosPeriodoOptions = (de: string, ate: string, fuso: string) 
       const { inicio, fim } = intervalo(de, ate, fuso);
       const r = await supabase
         .from("pagamentos")
-        .select("id, militar_id, valor, forma, status, created_at, militares(posto_graduacao, nome_guerra)")
+        .select(
+          "id, militar_id, valor, forma, status, created_at, militares(posto_graduacao, nome_guerra)",
+        )
         .eq("status", "ativo")
         .gte("created_at", inicio)
         .lt("created_at", fim)
@@ -138,7 +148,9 @@ export const extratoOptions = (militarId: string) =>
       const [v, p] = await Promise.all([
         supabase
           .from("vendas")
-          .select("id, total, status, created_at, motivo_cancelamento, itens_venda(produto_nome, quantidade)")
+          .select(
+            "id, total, status, created_at, motivo_cancelamento, itens_venda(produto_nome, quantidade)",
+          )
           .eq("militar_id", militarId)
           .eq("forma_pagamento", "fiado")
           .order("created_at", { ascending: false }),

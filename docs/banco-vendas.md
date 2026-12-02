@@ -54,6 +54,9 @@ CREATE INDEX pagamentos_data_idx ON public.pagamentos (created_at);
 CREATE TABLE public.configuracoes (
   id integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   chave_pix text,
+  -- Usados no QR Code Pix do caixa (BR Code: nome até 25 e cidade até 15 caracteres).
+  nome_recebedor text CHECK (nome_recebedor IS NULL OR length(nome_recebedor) <= 25),
+  cidade_recebedor text CHECK (cidade_recebedor IS NULL OR length(cidade_recebedor) <= 15),
   mensagem_cobranca text,
   fuso_horario text NOT NULL DEFAULT 'America/Manaus',
   updated_at timestamptz NOT NULL DEFAULT now()
