@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       configuracoes: {
         Row: {
+          acrescimo_fiado: number
           chave_pix: string | null
           cidade_recebedor: string | null
           fuso_horario: string
@@ -26,6 +27,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          acrescimo_fiado?: number
           chave_pix?: string | null
           cidade_recebedor?: string | null
           fuso_horario?: string
@@ -35,6 +37,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          acrescimo_fiado?: number
           chave_pix?: string | null
           cidade_recebedor?: string | null
           fuso_horario?: string
@@ -185,6 +188,7 @@ export type Database = {
           estoque: number | null
           id: string
           nome: string
+          preco: number | null
           updated_at: string
         }
         ComputedFields: never
@@ -195,6 +199,7 @@ export type Database = {
           estoque?: number | null
           id?: string
           nome: string
+          preco?: number | null
           updated_at?: string
         }
         Update: {
@@ -204,12 +209,14 @@ export type Database = {
           estoque?: number | null
           id?: string
           nome?: string
+          preco?: number | null
           updated_at?: string
         }
         Relationships: []
       }
       vendas: {
         Row: {
+          acrescimo: number
           cancelada_em: string | null
           created_at: string
           forma_pagamento: string
@@ -221,6 +228,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          acrescimo?: number
           cancelada_em?: string | null
           created_at?: string
           forma_pagamento: string
@@ -231,6 +239,7 @@ export type Database = {
           total?: number
         }
         Update: {
+          acrescimo?: number
           cancelada_em?: string | null
           created_at?: string
           forma_pagamento?: string
