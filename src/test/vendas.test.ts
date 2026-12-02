@@ -10,6 +10,38 @@ import {
   somar,
 } from "@/features/vendas/utils";
 import { maisVendidos, totaisPorForma } from "@/features/vendas/resumo";
+import { montarItensVenda, type LinhaCaixa } from "@/features/vendas/validacao-caixa";
+
+const item: LinhaCaixa = {
+  produto_id: "produto-1", produto_nome: "Coxinha", estoque: 5, quantidade: 2, valor: "6,75",
+};
+
+describe("Regras do caixa", () => {
+  it("usa o valor livre digitado em cada venda, sem preço de cadastro", () => {
+    expect(montarItensVenda([item], "dinheiro", null)).toEqual([
+      { produto_id: "produto-1", quantidade: 2, preco_unitario: 6.75 },
+    ]);
+    expect(montarItensVenda([{ ...item, valor: "4,20" }], "dinheiro", null)[0]?.preco_unitario).toBe(4.2);
+  });
+  it("exige militar no fiado", () => {
+    expect(() => montarItensVenda([item], "fiado", null)).toThrow();
+    expect(montarItensVenda([item], "fiado", "militar-1")).toHaveLength(1);
+  });
+  it("permite cliente avulso à vista", () => {
+    expect(montarItensVenda([item], "dinheiro", null)).toHaveLength(1);
+    expect(montarItensVenda([item], "pix", null)).toHaveLength(1);
+  });
+  it("rejeita venda vazia e valores não positivos", () => {
+    expect(() => montarItensVenda([], "dinheiro", null)).toThrow();
+    for (const valor of ["", "0", "-2", "abc"]) {
+      expect(() => montarItensVenda([{ ...item, valor }], "dinheiro", null)).toThrow();
+    }
+  });
+  it("não permite quantidade maior que o estoque", () => {
+    expect(() => montarItensVenda([{ ...item, quantidade: 6 }], "dinheiro", null)).toThrow();
+    expect(montarItensVenda([{ ...item, estoque: null, quantidade: 6 }], "dinheiro", null)[0]?.quantidade).toBe(6);
+  });
+});
 
 describe("Vendas e fiado", () => {
   it("lê valores digitados no caixa", () => {

@@ -1,0 +1,1 @@
+CREATE INDEX itens_venda_produto_idx ON public.itens_venda(produto_id);

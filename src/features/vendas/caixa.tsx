@@ -22,6 +22,7 @@ import { categorias } from "@/features/cadastros/schema";
 import { atualizarMovimento, caixaOptions, configuracoesOptions } from "./data";
 import { gerarPixCopiaECola, gerarTxid } from "./pix";
 import { PixDialog } from "./pix-dialog";
+import { montarItensVenda, type LinhaCaixa } from "./validacao-caixa";
 import {
   formasPagamento,
   formatBRL,
@@ -30,14 +31,6 @@ import {
   somar,
   type FormaPagamento,
 } from "./utils";
-
-type Linha = {
-  produto_id: string;
-  produto_nome: string;
-  estoque: number | null;
-  quantidade: number;
-  valor: string;
-};
 
 export function CaixaPage() {
   const { data } = useSuspenseQuery(caixaOptions());
@@ -49,7 +42,7 @@ export function CaixaPage() {
   const [buscaMilitar, setBuscaMilitar] = useState("");
   const [militarId, setMilitarId] = useState<string | null>(null);
   const [forma, setForma] = useState<FormaPagamento>("dinheiro");
-  const [linhas, setLinhas] = useState<Linha[]>([]);
+  const [linhas, setLinhas] = useState<LinhaCaixa[]>([]);
   const [erro, setErro] = useState("");
 
   const militar = data.militares.find((m) => m.id === militarId) ?? null;
@@ -60,7 +53,9 @@ export function CaixaPage() {
   const militaresFiltrados = useMemo(() => {
     const t = buscaMilitar.trim().toLowerCase();
     if (!t) return [];
-    return data.militares.filter((m) => m.nome_guerra.toLowerCase().includes(t)).slice(0, 8);
+    return data.militares
+      .filter((m) => `${m.posto_graduacao} ${m.nome_guerra}`.toLowerCase().includes(t))
+      .slice(0, 8);
   }, [buscaMilitar, data.militares]);
 
   const subtotais = linhas.map((l) => (parseValor(l.valor) ?? 0) * l.quantidade);
@@ -70,6 +65,7 @@ export function CaixaPage() {
     setErro("");
     setLinhas((atual) => {
       const existe = atual.find((l) => l.produto_id === p.id);
+      if (p.estoque !== null && (existe?.quantidade ?? 0) >= p.estoque) return atual;
       if (existe)
         return atual.map((l) =>
           l.produto_id === p.id ? { ...l, quantidade: l.quantidade + 1 } : l,
@@ -80,7 +76,7 @@ export function CaixaPage() {
       ];
     });
   }
-  function alterar(id: string, mudanca: Partial<Linha>) {
+  function alterar(id: string, mudanca: Partial<LinhaCaixa>) {
     setLinhas((atual) => atual.map((l) => (l.produto_id === id ? { ...l, ...mudanca } : l)));
   }
   function remover(id: string) {
@@ -93,18 +89,7 @@ export function CaixaPage() {
   }
 
   function montarItens() {
-    if (linhas.length === 0) throw new Error("Adicione ao menos um produto.");
-    const itens = linhas.map((l) => {
-      const preco = parseValor(l.valor);
-      if (!preco || preco <= 0) throw new Error(`Informe o valor de "${l.produto_nome}".`);
-      if (!Number.isInteger(l.quantidade) || l.quantidade <= 0)
-        throw new Error(`Quantidade inválida em "${l.produto_nome}".`);
-      if (l.estoque !== null && l.quantidade > l.estoque)
-        throw new Error(`Estoque insuficiente de "${l.produto_nome}" (restam ${l.estoque}).`);
-      return { produto_id: l.produto_id, quantidade: l.quantidade, preco_unitario: preco };
-    });
-    if (forma === "fiado" && !militarId) throw new Error("Venda fiado exige um militar.");
-    return itens;
+    return montarItensVenda(linhas, forma, militar?.id ?? null);
   }
 
   function aoFinalizar() {
@@ -143,6 +128,8 @@ export function CaixaPage() {
       toast.success(`Venda registrada: ${formatBRL(res.total)} (${formasPagamento[res.forma]}).`);
       setLinhas([]);
       setMilitarId(null);
+      setBuscaMilitar("");
+      setBuscaProduto("");
       setForma("dinheiro");
       setErro("");
       setPix(null);
@@ -159,10 +146,10 @@ export function CaixaPage() {
       <Titulo
         rotulo="Movimento"
         titulo="Caixa"
-        descricao="Monte a venda, informe o valor de cada item e escolha a forma de pagamento."
+        descricao="Vendas da cantina"
       />
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_400px]">
-        <section>
+      <fieldset disabled={finalizar.isPending} className="mt-8 grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <section className="min-w-0">
           <label className="relative block">
             <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
             <Input
@@ -177,17 +164,22 @@ export function CaixaPage() {
             <p className="py-16 text-center text-sm text-muted-foreground">
               Nenhum produto ativo. Cadastre produtos para vender.
             </p>
+          ) : produtosFiltrados.length === 0 ? (
+            <p className="py-12 text-center text-sm text-muted-foreground">
+              Nenhum produto encontrado.
+            </p>
           ) : (
             <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
               {produtosFiltrados.map((p) => {
                 const esgotado = p.estoque !== null && p.estoque <= 0;
                 return (
-                  <button
+                  <Button
                     key={p.id}
                     type="button"
-                    disabled={esgotado}
+                    variant="outline"
+                    disabled={esgotado || (p.estoque !== null && (linhas.find((l) => l.produto_id === p.id)?.quantidade ?? 0) >= p.estoque)}
                     onClick={() => adicionar(p)}
-                    className="rounded-md border bg-card p-4 text-left transition-colors hover:border-primary hover:bg-accent disabled:opacity-50 disabled:hover:bg-card"
+                    className="h-auto min-h-28 min-w-0 flex-col items-start justify-start gap-0 whitespace-normal bg-card p-4 text-left hover:border-primary"
                   >
                     <Package className="size-5 text-primary" />
                     <p className="mt-2 font-semibold leading-tight">{p.nome}</p>
@@ -199,14 +191,14 @@ export function CaixaPage() {
                           ? "esgotado"
                           : `${p.estoque} un.`}
                     </p>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
           )}
         </section>
 
-        <aside className="rounded-lg border bg-card p-5 h-fit lg:sticky lg:top-6">
+        <aside className="min-w-0 rounded-lg border bg-card p-4 sm:p-5 h-fit lg:sticky lg:top-6">
           <h2 className="flex items-center gap-2 font-semibold">
             <ShoppingCart className="size-5 text-primary" /> Venda atual
           </h2>
@@ -241,15 +233,16 @@ export function CaixaPage() {
                 {militaresFiltrados.length > 0 && (
                   <div className="absolute z-10 mt-1 w-full rounded-md border bg-popover shadow-md">
                     {militaresFiltrados.map((m) => (
-                      <button
+                      <Button
                         key={m.id}
                         type="button"
+                        variant="ghost"
                         onClick={() => escolherMilitar(m.id)}
-                        className="block w-full px-3 py-2 text-left text-sm hover:bg-accent"
+                        className="h-auto w-full justify-start whitespace-normal px-3 py-2 text-left text-sm"
                       >
                         <strong>{m.nome_guerra}</strong>{" "}
                         <span className="text-muted-foreground">{m.posto_graduacao}</span>
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 )}
@@ -263,7 +256,7 @@ export function CaixaPage() {
           <div className="mt-5 border-t">
             {linhas.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">
-                Toque nos produtos para adicionar.
+                Nenhum item na venda.
               </p>
             ) : (
               linhas.map((l, i) => (
@@ -279,7 +272,7 @@ export function CaixaPage() {
                       <Trash2 />
                     </Button>
                   </div>
-                  <div className="mt-1 grid grid-cols-[auto_1fr_auto] items-center gap-3">
+                  <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
                     <div className="flex items-center gap-1">
                       <Button
                         size="icon"
@@ -303,8 +296,12 @@ export function CaixaPage() {
                         <Plus />
                       </Button>
                     </div>
-                    <label className="relative">
-                      <span className="absolute left-2 top-2 text-xs text-muted-foreground">
+                    <span className="w-24 text-right text-sm tabular-nums">
+                      {formatBRL(subtotais[i])}
+                    </span>
+                    <label className="relative col-span-2">
+                      <span className="mb-1 block text-xs text-muted-foreground">Valor unitário</span>
+                      <span className="absolute left-3 bottom-3 text-xs text-muted-foreground">
                         R$
                       </span>
                       <Input
@@ -313,12 +310,9 @@ export function CaixaPage() {
                         placeholder="0,00"
                         value={l.valor}
                         onChange={(e) => alterar(l.produto_id, { valor: e.target.value })}
-                        className="h-8 pl-8 text-right tabular-nums"
+                        className="h-10 pl-9 text-right tabular-nums"
                       />
                     </label>
-                    <span className="w-20 text-right text-sm tabular-nums">
-                      {formatBRL(subtotais[i])}
-                    </span>
                   </div>
                 </div>
               ))
@@ -333,6 +327,7 @@ export function CaixaPage() {
                   key={f}
                   type="button"
                   variant={forma === f ? "default" : "outline"}
+                  aria-pressed={forma === f}
                   disabled={f === "fiado" && !militar}
                   title={f === "fiado" && !militar ? "Selecione um militar para vender fiado" : ""}
                   onClick={() => setForma(f)}
@@ -377,7 +372,7 @@ export function CaixaPage() {
             {forma === "pix" ? "Gerar QR Code Pix" : "Finalizar venda"}
           </Button>
         </aside>
-      </div>
+      </fieldset>
       <PixDialog
         open={pix !== null}
         onOpenChange={(aberto) => !aberto && setPix(null)}

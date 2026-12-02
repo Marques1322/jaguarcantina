@@ -14,6 +14,83 @@ export type Database = {
   }
   public: {
     Tables: {
+      configuracoes: {
+        Row: {
+          chave_pix: string | null
+          cidade_recebedor: string | null
+          fuso_horario: string
+          id: number
+          mensagem_cobranca: string | null
+          nome_recebedor: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          chave_pix?: string | null
+          cidade_recebedor?: string | null
+          fuso_horario?: string
+          id?: number
+          mensagem_cobranca?: string | null
+          nome_recebedor?: string | null
+          updated_at?: string
+        }
+        Update: {
+          chave_pix?: string | null
+          cidade_recebedor?: string | null
+          fuso_horario?: string
+          id?: number
+          mensagem_cobranca?: string | null
+          nome_recebedor?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      itens_venda: {
+        Row: {
+          id: string
+          preco_unitario: number
+          produto_id: string
+          produto_nome: string
+          quantidade: number
+          subtotal: number
+          venda_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          preco_unitario: number
+          produto_id: string
+          produto_nome: string
+          quantidade: number
+          subtotal: number
+          venda_id: string
+        }
+        Update: {
+          id?: string
+          preco_unitario?: number
+          produto_id?: string
+          produto_nome?: string
+          quantidade?: number
+          subtotal?: number
+          venda_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "itens_venda_produto_id_fkey"
+            columns: ["produto_id"]
+            isOneToOne: false
+            referencedRelation: "produtos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "itens_venda_venda_id_fkey"
+            columns: ["venda_id"]
+            isOneToOne: false
+            referencedRelation: "vendas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       militares: {
         Row: {
           ativo: boolean
@@ -26,6 +103,7 @@ export type Database = {
           telefone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           created_at?: string
@@ -50,6 +128,55 @@ export type Database = {
         }
         Relationships: []
       }
+      pagamentos: {
+        Row: {
+          cancelado_em: string | null
+          created_at: string
+          forma: string
+          id: string
+          militar_id: string
+          motivo_cancelamento: string | null
+          status: string
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          cancelado_em?: string | null
+          created_at?: string
+          forma: string
+          id?: string
+          militar_id: string
+          motivo_cancelamento?: string | null
+          status?: string
+          valor: number
+        }
+        Update: {
+          cancelado_em?: string | null
+          created_at?: string
+          forma?: string
+          id?: string
+          militar_id?: string
+          motivo_cancelamento?: string | null
+          status?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pagamentos_militar_id_fkey"
+            columns: ["militar_id"]
+            isOneToOne: false
+            referencedRelation: "militares"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pagamentos_militar_id_fkey"
+            columns: ["militar_id"]
+            isOneToOne: false
+            referencedRelation: "saldos_fiado"
+            referencedColumns: ["militar_id"]
+          },
+        ]
+      }
       produtos: {
         Row: {
           ativo: boolean
@@ -60,6 +187,7 @@ export type Database = {
           nome: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           categoria: string

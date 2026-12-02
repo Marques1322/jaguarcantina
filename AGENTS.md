@@ -34,3 +34,4 @@ use the editor.
 
 - Public catalog routes load in the browser with the generated Cloud client and Query loader/suspense pairing; this keeps all access on native configuration without a custom server connection.
 - Keep catalog schemas and forms in src/features/cadastros and content entrypoints in src/routes; this shares validation between UI and tests.
+- Keep checkout validation in src/features/vendas/validacao-caixa.ts and persist financial movements through transactional database RPCs; shared validation enables rule tests while database transactions preserve stock and totals.

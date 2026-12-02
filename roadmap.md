@@ -1,5 +1,8 @@
 # Gestão de Vendas
 
+- [ ] Ativar o caixa com gravação real de vendas, valor livre e militar obrigatório no fiado.
+- [ ] Verificar o registro de vendas à vista e fiadas no computador e celular.
+
 - [x] Aprovar o esquema inicial do banco.
 - [x] Iniciar com visual próprio, pois não existem telas anteriores neste projeto.
 - [x] Acesso público sem login aprovado pelo usuário.
