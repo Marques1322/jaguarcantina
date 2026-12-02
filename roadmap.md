@@ -1,7 +1,7 @@
 # Gestão de Vendas
 
-- [ ] Ativar o caixa com gravação real de vendas, valor livre e militar obrigatório no fiado.
-- [ ] Verificar o registro de vendas à vista e fiadas no computador e celular.
+- [x] Ativar o caixa com gravação real de vendas, valor livre e militar obrigatório no fiado.
+- [x] Verificar o registro de vendas à vista e fiadas no computador e celular.
 
 - [x] Aprovar o esquema inicial do banco.
 - [x] Iniciar com visual próprio, pois não existem telas anteriores neste projeto.
@@ -17,4 +17,4 @@
 - [x] Dashboard.
 - [x] Relatórios, impressão e exportação CSV.
 
-Telas de caixa, vendas, fiado, configurações, dashboard e relatórios implementadas (ramo `vendas-fiado-relatorios`). Dependem das tabelas, view e funções descritas em `docs/banco-vendas.md`, que devem ser criadas pelo Lovable antes de juntar o ramo. Continua sem login.
+Telas de caixa, vendas, fiado, configurações, dashboard e relatórios conectadas ao banco. Caixa verificado com vendas à vista e fiadas, valores livres, histórico e reposição de estoque após cancelamento. Registros de teste cancelados e cadastros de teste inativados. Continua sem login.

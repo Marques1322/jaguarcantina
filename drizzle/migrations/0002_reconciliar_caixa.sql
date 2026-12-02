@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS itens_venda_produto_idx ON public.itens_venda(produto_id); COMMENT ON FUNCTION public.registrar_venda(text,jsonb,uuid) IS 'Registra venda com preço informado no caixa, calculando total e baixando estoque na mesma transação.';
