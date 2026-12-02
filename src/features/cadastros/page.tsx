@@ -49,7 +49,7 @@ export function CadastroPage({ kind }: { kind: "militares" | "produtos" }) {
           posto_graduacao: form.get("posto_graduacao"),
           nome_guerra: form.get("nome_guerra"),
           nome_completo: form.get("nome_completo") || null,
-          telefone: form.get("telefone"),
+          telefone: String(form.get("telefone") ?? ""),
           pelotao_secao: form.get("pelotao_secao") || null,
           ativo,
         });
@@ -224,11 +224,13 @@ export function CadastroPage({ kind }: { kind: "militares" | "produtos" }) {
                       {row.pelotao_secao ? ` · ${row.pelotao_secao}` : ""}
                     </p>
                     <p className="md:hidden text-xs text-muted-foreground mt-1">
-                      {row.telefone} · {row.ativo ? "Ativo" : "Inativo"}
+                      {row.telefone ?? "Sem telefone"} · {row.ativo ? "Ativo" : "Inativo"}
                     </p>
                   </div>
                 </div>
-                <span className="hidden md:block text-sm tabular-nums">{row.telefone}</span>
+                <span className="hidden md:block text-sm tabular-nums">
+                  {row.telefone ?? "Sem telefone"}
+                </span>
                 <span
                   className={`hidden md:block text-sm ${row.ativo ? "text-primary" : "text-muted-foreground"}`}
                 >
@@ -360,13 +362,12 @@ export function CadastroPage({ kind }: { kind: "militares" | "produtos" }) {
                 <Field label="Nome completo (opcional)">
                   <Input name="nome_completo" defaultValue={person?.nome_completo ?? ""} />
                 </Field>
-                <Field label="Telefone com DDD">
+                <Field label="Telefone com DDD (opcional)">
                   <Input
                     name="telefone"
                     type="tel"
                     inputMode="tel"
-                    required
-                    placeholder="(00) 00000-0000"
+                    placeholder="(00) 00000-0000 — vazio: sem cobrança por WhatsApp"
                     defaultValue={person?.telefone ?? ""}
                   />
                 </Field>

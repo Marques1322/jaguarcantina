@@ -103,7 +103,7 @@ export type Database = {
           nome_guerra: string
           pelotao_secao: string | null
           posto_graduacao: string
-          telefone: string
+          telefone: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -115,7 +115,7 @@ export type Database = {
           nome_guerra: string
           pelotao_secao?: string | null
           posto_graduacao: string
-          telefone: string
+          telefone?: string | null
           updated_at?: string
         }
         Update: {
@@ -126,7 +126,7 @@ export type Database = {
           nome_guerra?: string
           pelotao_secao?: string | null
           posto_graduacao?: string
-          telefone?: string
+          telefone?: string | null
           updated_at?: string
         }
         Relationships: []

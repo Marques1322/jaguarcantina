@@ -26,8 +26,14 @@ export const militarSchema = z.object({
   nome_completo: z.string().trim().nullable(),
   telefone: z
     .string()
-    .transform((v) => v.replace(/\D/g, ""))
-    .pipe(z.string().regex(/^\d{10,11}$/, "Informe o telefone com DDD.")),
+    .nullable()
+    .transform((v) => (v ?? "").replace(/\D/g, "") || null)
+    .pipe(
+      z
+        .string()
+        .regex(/^\d{10,11}$/, "Informe o telefone com DDD ou deixe em branco.")
+        .nullable(),
+    ),
   pelotao_secao: z.string().trim().nullable(),
   ativo: z.boolean(),
 });

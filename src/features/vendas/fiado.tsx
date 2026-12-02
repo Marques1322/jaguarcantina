@@ -40,6 +40,7 @@ import {
 } from "./utils";
 
 function cobranca(s: Saldo, cfg: Configuracoes) {
+  if (!s.telefone) return null;
   return linkWhatsApp(
     s.telefone,
     montarMensagem(cfg.mensagem_cobranca, {
@@ -116,7 +117,7 @@ export function FiadoPage() {
               <div>
                 <p className="font-semibold">{s.nome_guerra}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {s.posto_graduacao} · {s.telefone}
+                  {s.posto_graduacao} · {s.telefone || "sem telefone"}
                 </p>
                 <p className="md:hidden mt-1 font-semibold tabular-nums text-destructive">
                   {formatBRL(s.saldo)}
@@ -129,20 +130,24 @@ export function FiadoPage() {
                 <Button variant="outline" size="sm" onClick={() => setExtrato(s)}>
                   <FileText /> <span className="hidden sm:inline">Extrato</span>
                 </Button>
-                <Button asChild size="sm">
-                  <a href={cobranca(s, cfg)} target="_blank" rel="noreferrer">
-                    <MessageCircle /> <span className="hidden sm:inline">Cobrar</span>
-                  </a>
-                </Button>
+                {s.telefone ? (
+                  <Button asChild size="sm">
+                    <a href={cobranca(s, cfg) ?? undefined} target="_blank" rel="noreferrer">
+                      <MessageCircle /> <span className="hidden sm:inline">Cobrar</span>
+                    </a>
+                  </Button>
+                ) : (
+                  <Button size="sm" disabled title="Militar sem telefone cadastrado">
+                    <MessageCircle /> <span className="hidden sm:inline">Sem telefone</span>
+                  </Button>
+                )}
               </div>
             </div>
           ))
         )}
       </section>
 
-      {extrato && (
-        <ExtratoDialog saldo={extrato} cfg={cfg} onFechar={() => setExtrato(null)} />
-      )}
+      {extrato && <ExtratoDialog saldo={extrato} cfg={cfg} onFechar={() => setExtrato(null)} />}
 
       <Dialog open={sequencia !== null} onOpenChange={(v) => !v && setSequencia(null)}>
         <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-md">
@@ -160,11 +165,15 @@ export function FiadoPage() {
                   {atualSeq.posto_graduacao} {atualSeq.nome_guerra}
                 </p>
                 <p className="mt-1 text-2xl font-bold tabular-nums">{formatBRL(atualSeq.saldo)}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{atualSeq.telefone}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {atualSeq.telefone || "Sem telefone: cobre pessoalmente e clique em Pular."}
+                </p>
               </div>
-              <Button asChild className="h-11">
+              <Button asChild className="h-11" disabled={!atualSeq.telefone}>
                 <a
-                  href={cobranca(atualSeq, cfg)}
+                  href={cobranca(atualSeq, cfg) ?? undefined}
+                  aria-disabled={!atualSeq.telefone}
+                  className={atualSeq.telefone ? "" : "pointer-events-none opacity-50"}
                   target="_blank"
                   rel="noreferrer"
                   onClick={() =>
@@ -321,11 +330,21 @@ function ExtratoDialog({
           )}
 
           <div className="flex gap-2">
-            <Button asChild variant="outline" className="flex-1">
-              <a href={cobranca({ ...saldo, saldo: atual }, cfg)} target="_blank" rel="noreferrer">
-                <MessageCircle /> Cobrar no WhatsApp
-              </a>
-            </Button>
+            {saldo.telefone ? (
+              <Button asChild variant="outline" className="flex-1">
+                <a
+                  href={cobranca({ ...saldo, saldo: atual }, cfg) ?? undefined}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <MessageCircle /> Cobrar no WhatsApp
+                </a>
+              </Button>
+            ) : (
+              <Button variant="outline" className="flex-1" disabled>
+                <MessageCircle /> Sem telefone cadastrado
+              </Button>
+            )}
           </div>
 
           <div className="border-t">
@@ -337,10 +356,15 @@ function ExtratoDialog({
               <p className="py-6 text-center text-sm text-muted-foreground">Sem movimentos.</p>
             ) : (
               movimentos.map((m) => (
-                <div key={`${m.tipo}-${m.id}`} className="grid grid-cols-[1fr_auto] gap-2 border-b py-3">
+                <div
+                  key={`${m.tipo}-${m.id}`}
+                  className="grid grid-cols-[1fr_auto] gap-2 border-b py-3"
+                >
                   <div className={m.cancelado ? "text-muted-foreground" : ""}>
                     <p className={`text-sm font-medium ${m.cancelado ? "line-through" : ""}`}>
-                      {m.tipo === "venda" ? "Compra fiado" : `Pagamento (${formasRecebimento[m.forma as FormaRecebimento] ?? m.forma})`}
+                      {m.tipo === "venda"
+                        ? "Compra fiado"
+                        : `Pagamento (${formasRecebimento[m.forma as FormaRecebimento] ?? m.forma})`}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {formatDataHora(m.data, cfg.fuso_horario)}
