@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import {
   UsersRound,
   Package,
-  ShieldCheck,
   ArrowUpRight,
   LayoutDashboard,
   ShoppingCart,
@@ -35,32 +34,58 @@ type Rota =
   | "/configuracoes";
 
 const menu: { id: Secao; to: Rota; label: string; icon: ReactNode; grupo: string }[] = [
-  { id: "dashboard", to: "/dashboard", label: "Dashboard", icon: <LayoutDashboard />, grupo: "Início" },
+  {
+    id: "dashboard",
+    to: "/dashboard",
+    label: "Dashboard",
+    icon: <LayoutDashboard />,
+    grupo: "Início",
+  },
   { id: "caixa", to: "/caixa", label: "Caixa", icon: <ShoppingCart />, grupo: "Movimento" },
   { id: "vendas", to: "/vendas", label: "Vendas", icon: <ReceiptText />, grupo: "Movimento" },
   { id: "fiado", to: "/fiado", label: "Fiado", icon: <HandCoins />, grupo: "Movimento" },
   { id: "militares", to: "/", label: "Militares", icon: <UsersRound />, grupo: "Cadastros" },
   { id: "produtos", to: "/produtos", label: "Produtos", icon: <Package />, grupo: "Cadastros" },
-  { id: "relatorios", to: "/relatorios", label: "Relatórios", icon: <FileBarChart />, grupo: "Gestão" },
-  { id: "configuracoes", to: "/configuracoes", label: "Configurações", icon: <Settings />, grupo: "Gestão" },
+  {
+    id: "relatorios",
+    to: "/relatorios",
+    label: "Relatórios",
+    icon: <FileBarChart />,
+    grupo: "Gestão",
+  },
+  {
+    id: "configuracoes",
+    to: "/configuracoes",
+    label: "Configurações",
+    icon: <Settings />,
+    grupo: "Gestão",
+  },
 ];
 
 export function CantinaLayout({ children, active }: { children: ReactNode; active: Secao }) {
   const atual = menu.find((m) => m.id === active);
   return (
     <div className="min-h-screen md:grid md:grid-cols-[232px_1fr] print:block">
-      <aside className="bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:h-screen flex flex-col p-5 md:p-7 md:overflow-y-auto print:hidden">
-        <Link to="/" className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
-            <ShieldCheck size={24} />
-          </span>
-          <span className="font-bold text-lg leading-tight">
-            Gestão
-            <br className="hidden md:block" /> de Vendas
+      <aside className="bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:h-screen flex flex-col p-5 md:p-7 md:overflow-y-auto print:hidden border-t-4 border-sidebar-primary md:border-t-0 md:border-r-4">
+        <Link to="/" className="flex items-center gap-3 md:flex-col md:items-center md:text-center">
+          <img
+            src="/brasao.png"
+            alt="Brasão SUOPES Jaguar"
+            width={356}
+            height={397}
+            className="h-12 w-auto md:h-28 drop-shadow-[0_4px_10px_rgb(0_0_0/0.5)]"
+          />
+          <span className="leading-tight">
+            <span className="block text-[11px] font-bold uppercase tracking-[0.2em] text-sidebar-primary">
+              Cantina Jaguar
+            </span>
+            <span className="block font-bold text-lg">Gestão de Vendas</span>
           </span>
         </Link>
-        <div className="mt-8 hidden md:block text-xs uppercase text-sidebar-foreground/50">
-          Cantina · Quartel
+        <div className="mt-8 hidden md:flex items-center gap-2 text-xs uppercase text-sidebar-foreground/50">
+          <span className="h-px flex-1 bg-sidebar-border" />
+          1ª Cia Fuz Selva
+          <span className="h-px flex-1 bg-sidebar-border" />
         </div>
         <nav className="flex md:flex-col gap-2 mt-4 md:mt-6 overflow-x-auto md:overflow-visible -mx-1 px-1 pb-1 md:pb-0">
           {menu.map((item) => (
