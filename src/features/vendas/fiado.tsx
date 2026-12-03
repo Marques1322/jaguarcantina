@@ -12,7 +12,6 @@ import {
   MessageCircle,
   Search,
   Send,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -229,14 +228,14 @@ export function FiadoPage() {
                   </Button>
                 )}
                 <Button
-                  variant="outline"
                   size="sm"
-                  aria-label={`Quitar ${s.nome_guerra}`}
-                  title="Pagou tudo: dar baixa e tirar da lista"
-                  className="text-destructive hover:text-destructive"
+                  aria-label={`Dar baixa: ${s.nome_guerra} pagou`}
+                  title="Pagou: dar baixa e tirar da lista"
+                  className="bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:ring-emerald-600/40"
                   onClick={() => setQuitando(s)}
                 >
-                  <X />
+                  <Check className="stroke-[3]" />
+                  <span className="hidden sm:inline">Pagou</span>
                 </Button>
               </div>
             </div>
@@ -251,7 +250,7 @@ export function FiadoPage() {
         onOpenChange={(v) => !v && !quitar.isPending && setQuitando(null)}
       >
         <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-sm">
-          <DialogTitle>Quitar fiado</DialogTitle>
+          <DialogTitle>Dar baixa no fiado</DialogTitle>
           <DialogDescription>
             {quitando && (
               <>
@@ -268,7 +267,7 @@ export function FiadoPage() {
             {(Object.keys(formasRecebimento) as FormaRecebimento[]).map((f) => (
               <Button
                 key={f}
-                className="h-11"
+                className={`h-11 ${f === "pix" ? "bg-emerald-600 text-white hover:bg-emerald-700" : ""}`}
                 variant={f === "pix" ? "default" : "outline"}
                 disabled={quitar.isPending}
                 onClick={() => quitando && quitar.mutate({ s: quitando, forma: f })}
