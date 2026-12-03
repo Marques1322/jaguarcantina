@@ -12,6 +12,7 @@ import {
   MessageCircle,
   Search,
   Send,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,25 @@ export function FiadoPage() {
   const [busca, setBusca] = useState("");
   const [extrato, setExtrato] = useState<Saldo | null>(null);
   const [sequencia, setSequencia] = useState<number | null>(null);
+  const [quitando, setQuitando] = useState<Saldo | null>(null);
+  const queryClient = useQueryClient();
+
+  const quitar = useMutation({
+    mutationFn: async ({ s, forma }: { s: Saldo; forma: FormaRecebimento }) => {
+      const r = await supabase.rpc("registrar_pagamento", {
+        p_militar_id: s.militar_id,
+        p_valor: s.saldo,
+        p_forma: forma,
+      });
+      if (r.error) throw new Error(mensagemDeErro(r.error));
+    },
+    onSuccess: async (_, { s, forma }) => {
+      toast.success(`${s.nome_guerra} quitou ${formatBRL(s.saldo)} (${formasRecebimento[forma]}).`);
+      setQuitando(null);
+      await atualizarMovimento(queryClient);
+    },
+    onError: (e) => toast.error(mensagemDeErro(e)),
+  });
 
   const lista = saldos.filter((s) => combinaBusca(s, busca));
   const total = somar(saldos.map((s) => s.saldo));
@@ -142,6 +162,16 @@ export function FiadoPage() {
                     <MessageCircle /> <span className="hidden sm:inline">Sem telefone</span>
                   </Button>
                 )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Quitar ${s.nome_guerra}`}
+                  title="Pagou tudo: dar baixa e tirar da lista"
+                  className="text-destructive hover:text-destructive"
+                  onClick={() => setQuitando(s)}
+                >
+                  <X />
+                </Button>
               </div>
             </div>
           ))
@@ -149,6 +179,47 @@ export function FiadoPage() {
       </section>
 
       {extrato && <ExtratoDialog saldo={extrato} cfg={cfg} onFechar={() => setExtrato(null)} />}
+
+      <Dialog
+        open={quitando !== null}
+        onOpenChange={(v) => !v && !quitar.isPending && setQuitando(null)}
+      >
+        <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-sm">
+          <DialogTitle>Quitar fiado</DialogTitle>
+          <DialogDescription>
+            {quitando && (
+              <>
+                {quitando.posto_graduacao} {quitando.nome_guerra} pagou{" "}
+                <strong className="text-foreground tabular-nums">
+                  {formatBRL(quitando.saldo)}
+                </strong>
+                ? O pagamento fica no extrato e ele sai da lista. Como ele pagou?
+              </>
+            )}
+          </DialogDescription>
+          <div className="grid grid-cols-2 gap-2">
+            {(Object.keys(formasRecebimento) as FormaRecebimento[]).map((f) => (
+              <Button
+                key={f}
+                className="h-11"
+                variant={f === "pix" ? "default" : "outline"}
+                disabled={quitar.isPending}
+                onClick={() => quitando && quitar.mutate({ s: quitando, forma: f })}
+              >
+                {quitar.isPending && quitar.variables?.forma === f ? (
+                  <LoaderCircle className="animate-spin" />
+                ) : (
+                  <Check />
+                )}
+                {formasRecebimento[f]}
+              </Button>
+            ))}
+          </div>
+          <Button variant="ghost" disabled={quitar.isPending} onClick={() => setQuitando(null)}>
+            Voltar
+          </Button>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={sequencia !== null} onOpenChange={(v) => !v && setSequencia(null)}>
         <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-md">
