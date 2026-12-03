@@ -10,6 +10,7 @@ import {
   Search,
   ShoppingCart,
   Trash2,
+  UserPlus,
   UserRound,
   X,
 } from "lucide-react";
@@ -22,6 +23,7 @@ import { categorias } from "@/features/cadastros/schema";
 import { atualizarMovimento, caixaOptions, configuracoesOptions } from "./data";
 import { gerarPixCopiaECola, gerarTxid } from "./pix";
 import { PixDialog } from "./pix-dialog";
+import { CadastroRapidoMilitar } from "./cadastro-rapido";
 import { montarItensVenda, type LinhaCaixa } from "./validacao-caixa";
 import {
   formasPagamento,
@@ -44,6 +46,7 @@ export function CaixaPage() {
   const [forma, setForma] = useState<FormaPagamento>("dinheiro");
   const [linhas, setLinhas] = useState<LinhaCaixa[]>([]);
   const [erro, setErro] = useState("");
+  const [cadastrando, setCadastrando] = useState<string | null>(null);
 
   const militar = data.militares.find((m) => m.id === militarId) ?? null;
   const produtosFiltrados = useMemo(() => {
@@ -246,7 +249,7 @@ export function CaixaPage() {
                   onChange={(e) => setBuscaMilitar(e.target.value)}
                   className="h-10"
                 />
-                {militaresFiltrados.length > 0 && (
+                {buscaMilitar.trim() && (
                   <div className="absolute z-10 mt-1 w-full rounded-md border bg-popover shadow-md">
                     {militaresFiltrados.map((m) => (
                       <Button
@@ -260,10 +263,20 @@ export function CaixaPage() {
                         <span className="text-muted-foreground">{m.posto_graduacao}</span>
                       </Button>
                     ))}
+                    {militaresFiltrados.length === 0 && (
+                      <p className="px-3 pt-2 text-xs text-muted-foreground">
+                        Nenhum militar encontrado.
+                      </p>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setCadastrando(buscaMilitar.trim())}
+                      className="h-auto w-full justify-start whitespace-normal border-t px-3 py-2 text-left text-sm text-primary"
+                    >
+                      <UserPlus /> Cadastrar “{buscaMilitar.trim()}” como novo militar
+                    </Button>
                   </div>
-                )}
-                {buscaMilitar.trim() && militaresFiltrados.length === 0 && (
-                  <p className="mt-1 text-xs text-muted-foreground">Nenhum militar encontrado.</p>
                 )}
               </div>
             )}
@@ -399,6 +412,19 @@ export function CaixaPage() {
           </Button>
         </aside>
       </fieldset>
+      {cadastrando !== null && (
+        <CadastroRapidoMilitar
+          nomeInicial={cadastrando}
+          onFechar={() => setCadastrando(null)}
+          onCadastrado={async (id) => {
+            await queryClient.refetchQueries({ queryKey: caixaOptions().queryKey });
+            void queryClient.invalidateQueries({ queryKey: ["cadastros"] });
+            escolherMilitar(id);
+            setCadastrando(null);
+            toast.success("Militar cadastrado e selecionado. Fiado liberado.");
+          }}
+        />
+      )}
       <PixDialog
         open={pix !== null}
         onOpenChange={(aberto) => !aberto && setPix(null)}
