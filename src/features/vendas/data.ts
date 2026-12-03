@@ -1,6 +1,7 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { FUSO_PADRAO, MENSAGEM_PADRAO, formatBRL, intervalo, type FormaPagamento } from "./utils";
+import { saldosPorMes } from "./fiado-mes";
 
 export type Configuracoes = {
   chave_pix: string;
@@ -109,6 +110,60 @@ export type Saldo = {
   saldo: number;
 };
 
+/** Busca todas as linhas, de 1000 em 1000 (limite por consulta do banco). */
+async function buscarTudo<T>(
+  pagina: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+) {
+  const todos: T[] = [];
+  for (let de = 0; ; de += 1000) {
+    const r = await pagina(de, de + 999);
+    if (r.error || !r.data) throw new Error("Não foi possível carregar o fiado.");
+    todos.push(...r.data);
+    if (r.data.length < 1000) return todos;
+  }
+}
+
+/** Saldo em aberto de cada militar separado por mês da compra ({ militar: { "2026-11": 21 } }). */
+export const fiadoPorMesOptions = (fuso: string) =>
+  queryOptions({
+    queryKey: ["saldos", "por-mes", fuso],
+    queryFn: async () => {
+      const [vendas, pagamentos] = await Promise.all([
+        buscarTudo((de, ate) =>
+          supabase
+            .from("vendas")
+            .select("id, militar_id, total, created_at")
+            .eq("forma_pagamento", "fiado")
+            .eq("status", "ativa")
+            .order("id")
+            .range(de, ate),
+        ),
+        buscarTudo((de, ate) =>
+          supabase
+            .from("pagamentos")
+            .select("id, militar_id, valor")
+            .eq("status", "ativo")
+            .order("id")
+            .range(de, ate),
+        ),
+      ]);
+      const porMes = saldosPorMes(
+        vendas
+          .filter((v) => v.militar_id)
+          .map((v) => ({
+            militar_id: v.militar_id as string,
+            total: Number(v.total),
+            created_at: v.created_at,
+          })),
+        pagamentos.map((p) => ({ militar_id: p.militar_id, valor: Number(p.valor) })),
+        fuso,
+      );
+      const resultado: Record<string, Record<string, number>> = {};
+      for (const [id, meses] of porMes) resultado[id] = Object.fromEntries(meses);
+      return resultado;
+    },
+  });
+
 /** Militares com saldo devedor, do maior para o menor. */
 export const saldosOptions = () =>
   queryOptions({
@@ -156,21 +211,38 @@ export const extratoOptions = (militarId: string) =>
   queryOptions({
     queryKey: ["extrato", militarId],
     queryFn: async () => {
-      const [v, p] = await Promise.all([
+      const buscarVendas = (colunas: string) =>
         supabase
           .from("vendas")
           .select(
-            "id, total, acrescimo, status, created_at, motivo_cancelamento, itens_venda(produto_nome, quantidade)",
+            `id, total, acrescimo, ${colunas}status, created_at, motivo_cancelamento, itens_venda(produto_nome, quantidade)`,
           )
           .eq("militar_id", militarId)
           .eq("forma_pagamento", "fiado")
-          .order("created_at", { ascending: false }),
+          .order("created_at", { ascending: false })
+          .overrideTypes<
+            {
+              id: string;
+              total: number;
+              acrescimo: number;
+              descricao?: string | null;
+              status: string;
+              created_at: string;
+              motivo_cancelamento: string | null;
+              itens_venda: { produto_nome: string; quantidade: number }[];
+            }[],
+            { merge: false }
+          >();
+      const [v1, p] = await Promise.all([
+        buscarVendas("descricao, "),
         supabase
           .from("pagamentos")
           .select("id, valor, forma, status, created_at, motivo_cancelamento")
           .eq("militar_id", militarId)
           .order("created_at", { ascending: false }),
       ]);
+      // Sem a coluna descricao (migração 0006 ainda não aplicada), busca sem ela.
+      const v = v1.error ? await buscarVendas("") : v1;
       if (v.error || p.error) throw new Error("Não foi possível carregar o extrato.");
       const movimentos: Movimento[] = [
         ...v.data.map((x) => ({
@@ -182,7 +254,9 @@ export const extratoOptions = (militarId: string) =>
           cancelado: x.status === "cancelada",
           motivo: x.motivo_cancelamento,
           descricao:
-            x.itens_venda.map((i) => `${i.quantidade}× ${i.produto_nome}`).join(", ") +
+            [x.descricao, ...x.itens_venda.map((i) => `${i.quantidade}× ${i.produto_nome}`)]
+              .filter(Boolean)
+              .join(", ") +
             (Number(x.acrescimo) > 0 ? ` + acréscimo fiado ${formatBRL(x.acrescimo)}` : ""),
         })),
         ...p.data.map((x) => ({

@@ -24,6 +24,7 @@ import {
   atualizarMovimento,
   configuracoesOptions,
   extratoOptions,
+  fiadoPorMesOptions,
   saldosOptions,
   type Configuracoes,
   type Saldo,
@@ -40,16 +41,39 @@ import {
   type FormaRecebimento,
 } from "./utils";
 import { combinaBusca, pixDaDivida, textoCobranca } from "./cobranca";
+import { nomeDoMes } from "./fiado-mes";
 
-function cobranca(s: Saldo, cfg: Configuracoes) {
+function cobranca(s: Saldo, cfg: Configuracoes, referencia?: string) {
   if (!s.telefone) return null;
-  return linkWhatsApp(s.telefone, textoCobranca(s, cfg));
+  return linkWhatsApp(s.telefone, textoCobranca(s, cfg, referencia));
 }
 
+const mesCurto = (mes: string) => {
+  const [nome = "", ano = ""] = nomeDoMes(mes).split("/");
+  return `${nome.slice(0, 3)}/${ano.slice(2)}`;
+};
+
 export function FiadoPage() {
-  const { data: saldos } = useSuspenseQuery(saldosOptions());
+  const { data: todosSaldos } = useSuspenseQuery(saldosOptions());
   const { data: cfg } = useSuspenseQuery(configuracoesOptions());
+  const { data: porMes } = useSuspenseQuery(fiadoPorMesOptions(cfg.fuso_horario));
+  const [mes, setMes] = useState("todos");
   const [busca, setBusca] = useState("");
+
+  // Abas: um mês por compra em aberto, do mais recente para o mais antigo.
+  const totaisMes = new Map<string, number>();
+  for (const meses of Object.values(porMes))
+    for (const [m, v] of Object.entries(meses)) totaisMes.set(m, (totaisMes.get(m) ?? 0) + v);
+  const abas = [...totaisMes.keys()].sort().reverse();
+  const mesAtivo = mes !== "todos" && totaisMes.has(mes) ? mes : "todos";
+  const referencia = mesAtivo === "todos" ? undefined : nomeDoMes(mesAtivo);
+  const saldos =
+    mesAtivo === "todos"
+      ? todosSaldos
+      : todosSaldos
+          .map((s) => ({ ...s, saldo: porMes[s.militar_id]?.[mesAtivo] ?? 0 }))
+          .filter((s) => s.saldo > 0)
+          .sort((a, b) => b.saldo - a.saldo);
   const [extrato, setExtrato] = useState<Saldo | null>(null);
   const [sequencia, setSequencia] = useState<number | null>(null);
   const [quitando, setQuitando] = useState<Saldo | null>(null);
@@ -95,10 +119,40 @@ export function FiadoPage() {
         <div>
           <span className="text-2xl font-semibold tabular-nums">{formatBRL(total)}</span>
           <p className="text-xs text-muted-foreground">
-            a receber · {saldos.length} militar(es) com saldo
+            a receber{referencia ? ` de ${referencia}` : ""} · {saldos.length} militar(es) com saldo
           </p>
         </div>
       </div>
+      {abas.length > 0 && (
+        <div role="tablist" aria-label="Mês do fiado" className="mt-4 flex flex-wrap gap-2">
+          {["todos", ...abas].map((m) => {
+            const ativo = m === mesAtivo;
+            const valor = m === "todos" ? somar(todosSaldos.map((s) => s.saldo)) : totaisMes.get(m);
+            return (
+              <Button
+                key={m}
+                role="tab"
+                aria-selected={ativo}
+                variant={ativo ? "default" : "outline"}
+                className="h-auto flex-col items-start gap-0 px-4 py-2"
+                onClick={() => {
+                  setMes(m);
+                  setSequencia(null);
+                }}
+              >
+                <span className="text-sm font-semibold capitalize">
+                  {m === "todos" ? "Todos" : nomeDoMes(m)}
+                </span>
+                <span
+                  className={`text-xs tabular-nums ${ativo ? "opacity-90" : "text-muted-foreground"}`}
+                >
+                  {formatBRL(valor ?? 0)}
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+      )}
       {!cfg.chave_pix && (
         <p className="mt-4 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
           A chave Pix ainda não foi configurada. Defina em Configurações para ela aparecer na
@@ -140,6 +194,14 @@ export function FiadoPage() {
                 <p className="mt-1 text-xs text-muted-foreground">
                   {s.posto_graduacao} · {s.telefone || "sem telefone"}
                 </p>
+                {mesAtivo === "todos" && Object.keys(porMes[s.militar_id] ?? {}).length > 1 && (
+                  <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                    {Object.entries(porMes[s.militar_id] ?? {})
+                      .sort(([a], [b]) => a.localeCompare(b))
+                      .map(([m, v]) => `${mesCurto(m)} ${formatBRL(v)}`)
+                      .join(" · ")}
+                  </p>
+                )}
                 <p className="md:hidden mt-1 font-semibold tabular-nums text-destructive">
                   {formatBRL(s.saldo)}
                 </p>
@@ -153,7 +215,11 @@ export function FiadoPage() {
                 </Button>
                 {s.telefone ? (
                   <Button asChild size="sm">
-                    <a href={cobranca(s, cfg) ?? undefined} target="_blank" rel="noreferrer">
+                    <a
+                      href={cobranca(s, cfg, referencia) ?? undefined}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
                       <MessageCircle /> <span className="hidden sm:inline">Cobrar</span>
                     </a>
                   </Button>
@@ -193,7 +259,8 @@ export function FiadoPage() {
                 <strong className="text-foreground tabular-nums">
                   {formatBRL(quitando.saldo)}
                 </strong>
-                ? O pagamento fica no extrato e ele sai da lista. Como ele pagou?
+                {referencia ? ` de ${referencia}` : ""}? O pagamento fica no extrato e ele sai da
+                lista. Como ele pagou?
               </>
             )}
           </DialogDescription>
@@ -246,7 +313,7 @@ export function FiadoPage() {
               </div>
               <Button asChild className="h-11" disabled={!atualSeq.telefone}>
                 <a
-                  href={cobranca(atualSeq, cfg) ?? undefined}
+                  href={cobranca(atualSeq, cfg, referencia) ?? undefined}
                   aria-disabled={!atualSeq.telefone}
                   className={atualSeq.telefone ? "" : "pointer-events-none opacity-50"}
                   target="_blank"

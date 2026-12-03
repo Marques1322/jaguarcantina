@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FiadoPage } from "@/features/vendas/fiado";
-import { configuracoesOptions, saldosOptions } from "@/features/vendas/data";
+import { configuracoesOptions, fiadoPorMesOptions, saldosOptions } from "@/features/vendas/data";
 export const Route = createFileRoute("/fiado")({
   ssr: false,
   head: () => ({
@@ -16,7 +16,9 @@ export const Route = createFileRoute("/fiado")({
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureQueryData(saldosOptions()),
-      context.queryClient.ensureQueryData(configuracoesOptions()),
+      context.queryClient
+        .ensureQueryData(configuracoesOptions())
+        .then((cfg) => context.queryClient.ensureQueryData(fiadoPorMesOptions(cfg.fuso_horario))),
     ]),
   component: FiadoPage,
 });

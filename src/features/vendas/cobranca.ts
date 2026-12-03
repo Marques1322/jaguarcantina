@@ -28,13 +28,15 @@ export function pixDaDivida(s: Pick<Saldo, "nome_guerra" | "saldo">, cfg: Config
 export function textoCobranca(
   s: Pick<Saldo, "posto_graduacao" | "nome_guerra" | "saldo">,
   cfg: Configuracoes,
+  referencia?: string,
 ) {
-  const mensagem = montarMensagem(cfg.mensagem_cobranca, {
+  const base = montarMensagem(cfg.mensagem_cobranca, {
     posto: s.posto_graduacao,
     nome_guerra: s.nome_guerra,
     saldo: s.saldo,
     chave_pix: cfg.chave_pix,
   });
+  const mensagem = referencia ? `${base}\n\nReferente ao fiado de ${referencia}.` : base;
   const pix = pixDaDivida(s, cfg);
   if (!pix) return mensagem;
   return `${mensagem}\n\nPix copia e cola (já com o valor de ${formatBRL(s.saldo)}):\n${pix}`;

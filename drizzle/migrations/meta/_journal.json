@@ -43,6 +43,13 @@
       "when": 1796256000004,
       "tag": "0005_telefone_militar_opcional",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796256000005,
+      "tag": "0006_fiado_com_data",
+      "breakpoints": true
     }
   ]
 }
