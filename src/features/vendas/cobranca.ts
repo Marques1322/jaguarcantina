@@ -1,6 +1,6 @@
 import type { Configuracoes, Saldo } from "./data";
 import { gerarPixCopiaECola } from "./pix";
-import { formatBRL, montarMensagem } from "./utils";
+import { formatBRL, montarMensagem, parseValor } from "./utils";
 
 /** Identificador do Pix (txid) que aparece no comprovante de muitos bancos: FIADO + nome de guerra. */
 export function txidFiado(nomeGuerra: string) {
@@ -40,6 +40,17 @@ export function textoCobranca(
   const pix = pixDaDivida(s, cfg);
   if (!pix) return mensagem;
   return `${mensagem}\n\nPix copia e cola (já com o valor de ${formatBRL(s.saldo)}):\n${pix}`;
+}
+
+/**
+ * Busca pelo valor (ex.: "21", "21,00", "R$ 21"): diz se algum dos valores do militar
+ * (saldo total ou de algum mês) é exatamente o digitado. Retorna null se o termo não é valor.
+ */
+export function combinaValor(valores: number[], termo: string) {
+  const valor = parseValor(termo);
+  if (valor === null || valor <= 0) return null;
+  const alvo = Math.round(valor * 100);
+  return valores.some((v) => Math.round(v * 100) === alvo);
 }
 
 /** Busca sem acentos por nome de guerra ou nome completo. */

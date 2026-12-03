@@ -39,7 +39,7 @@ import {
   somar,
   type FormaRecebimento,
 } from "./utils";
-import { combinaBusca, pixDaDivida, textoCobranca } from "./cobranca";
+import { combinaBusca, combinaValor, pixDaDivida, textoCobranca } from "./cobranca";
 import { nomeDoMes } from "./fiado-mes";
 
 function cobranca(s: Saldo, cfg: Configuracoes, referencia?: string) {
@@ -95,7 +95,17 @@ export function FiadoPage() {
     onError: (e) => toast.error(mensagemDeErro(e)),
   });
 
-  const lista = saldos.filter((s) => combinaBusca(s, busca));
+  // Busca por valor (ex.: Pix de R$ 21 sem comprovante) ou por nome.
+  const totalDe = new Map(todosSaldos.map((s) => [s.militar_id, s.saldo]));
+  const porValor = parseValor(busca) !== null;
+  const lista = saldos.filter((s) => {
+    const valores = [
+      s.saldo,
+      totalDe.get(s.militar_id) ?? 0,
+      ...Object.values(porMes[s.militar_id] ?? {}),
+    ];
+    return combinaValor(valores, busca) ?? combinaBusca(s, busca);
+  });
   const total = somar(saldos.map((s) => s.saldo));
   const atualSeq = sequencia !== null ? saldos[sequencia] : undefined;
 
@@ -168,16 +178,27 @@ export function FiadoPage() {
         <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
         <Input
           aria-label="Buscar militar"
-          placeholder="Buscar por nome de guerra ou nome completo..."
+          placeholder="Buscar por nome ou pelo valor (ex.: 21,00)..."
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
           className="h-10 bg-card pl-10"
         />
       </label>
+      {porValor && lista.length > 0 && (
+        <p className="mb-3 text-sm text-muted-foreground">
+          {lista.length === 1 ? "1 militar deve" : `${lista.length} militares devem`} exatamente{" "}
+          <strong className="text-foreground">{formatBRL(parseValor(busca) ?? 0)}</strong> (no total
+          ou em algum mês).
+        </p>
+      )}
       <section className="border-t">
         {lista.length === 0 ? (
           <p className="py-20 text-center text-sm text-muted-foreground">
-            {saldos.length === 0 ? "Ninguém devendo. Cantina em dia!" : "Nenhum resultado."}
+            {saldos.length === 0
+              ? "Ninguém devendo. Cantina em dia!"
+              : porValor
+                ? `Ninguém deve exatamente ${formatBRL(parseValor(busca) ?? 0)}${referencia ? ` em ${referencia}. Veja também na aba Todos.` : "."}`
+                : "Nenhum resultado."}
           </p>
         ) : (
           lista.map((s) => (

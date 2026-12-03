@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { combinaBusca, pixDaDivida, textoCobranca, txidFiado } from "@/features/vendas/cobranca";
+import {
+  combinaBusca,
+  combinaValor,
+  pixDaDivida,
+  textoCobranca,
+  txidFiado,
+} from "@/features/vendas/cobranca";
 import type { Configuracoes } from "@/features/vendas/data";
 
 const cfg: Configuracoes = {
@@ -32,6 +38,15 @@ describe("cobrança do fiado", () => {
     expect(t).toMatch(/^Olá, SD Marques!/);
     expect(t).toContain("Pix copia e cola");
     expect(t).toContain("FIADOMARQUES");
+  });
+
+  it("busca pelo valor", () => {
+    expect(combinaValor([21, 49], "21")).toBe(true);
+    expect(combinaValor([21], "21,00")).toBe(true);
+    expect(combinaValor([21], "R$ 21")).toBe(true);
+    expect(combinaValor([0.1 + 0.2], "0,30")).toBe(true);
+    expect(combinaValor([21], "22")).toBe(false);
+    expect(combinaValor([21], "marques")).toBeNull();
   });
 
   it("busca por nome completo sem acento", () => {
