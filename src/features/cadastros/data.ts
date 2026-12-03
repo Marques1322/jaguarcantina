@@ -18,7 +18,7 @@ export const cadastrosOptions = (
           .select("*", { count: "exact" })
           .order("nome_guerra")
           .order("id");
-        if (clean) q = q.ilike("nome_guerra", `%${clean}%`);
+        if (clean) q = q.or(`nome_guerra.ilike.%${clean}%,nome_completo.ilike.%${clean}%`);
         if (filter) q = q.eq("posto_graduacao", filter);
         if (status !== "todos") q = q.eq("ativo", status === "ativos");
         const result = await q.range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);

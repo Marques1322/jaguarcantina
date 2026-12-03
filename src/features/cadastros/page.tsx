@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useSuspenseQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import {
   Plus,
@@ -39,7 +39,20 @@ export function CadastroPage({ kind }: { kind: "militares" | "produtos" }) {
   const [editing, setEditing] = useState<Tables<"militares"> | Tables<"produtos"> | null>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
-  const { data } = useSuspenseQuery(cadastrosOptions(kind, search, filter, status, page));
+  // Espera uma pausa na digitação antes de buscar, e mantém a lista atual na tela
+  // enquanto a nova carrega (sem trocar pela tela de carregamento a cada letra).
+  const [busca, setBusca] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setBusca(search.trim()), 250);
+    return () => clearTimeout(t);
+  }, [search]);
+  const qBusca = useDeferredValue(busca);
+  const qFilter = useDeferredValue(filter);
+  const qStatus = useDeferredValue(status);
+  const qPage = useDeferredValue(page);
+  const atualizando =
+    search.trim() !== qBusca || filter !== qFilter || status !== qStatus || page !== qPage;
+  const { data } = useSuspenseQuery(cadastrosOptions(kind, qBusca, qFilter, qStatus, qPage));
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: async (form: FormData) => {
@@ -141,7 +154,9 @@ export function CadastroPage({ kind }: { kind: "militares" | "produtos" }) {
           <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
           <Input
             aria-label={military ? "Buscar militar" : "Buscar produto"}
-            placeholder={military ? "Buscar por nome de guerra..." : "Buscar produto..."}
+            placeholder={
+              military ? "Buscar por nome de guerra ou nome completo..." : "Buscar produto..."
+            }
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -182,7 +197,10 @@ export function CadastroPage({ kind }: { kind: "militares" | "produtos" }) {
           <option value="todos">Todos</option>
         </select>
       </div>
-      <section className="border-t">
+      <section
+        className={`border-t transition-opacity ${atualizando ? "opacity-60" : ""}`}
+        aria-busy={atualizando}
+      >
         {data.count === 0 ? (
           <div className="py-20 text-center">
             <div className="mx-auto grid size-14 place-items-center rounded-full bg-muted text-muted-foreground">
