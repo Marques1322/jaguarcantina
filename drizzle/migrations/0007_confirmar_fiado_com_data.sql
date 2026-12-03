@@ -1,0 +1,1 @@
+COMMENT ON FUNCTION public.lancar_fiado_com_data(uuid, numeric, timestamptz, text) IS 'Lança fiado com data passada, sem itens e sem acréscimo.';

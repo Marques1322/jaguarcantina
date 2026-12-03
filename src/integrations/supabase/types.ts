@@ -103,7 +103,7 @@ export type Database = {
           nome_guerra: string
           pelotao_secao: string | null
           posto_graduacao: string
-          telefone: string
+          telefone: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -115,7 +115,7 @@ export type Database = {
           nome_guerra: string
           pelotao_secao?: string | null
           posto_graduacao: string
-          telefone: string
+          telefone?: string | null
           updated_at?: string
         }
         Update: {
@@ -126,7 +126,7 @@ export type Database = {
           nome_guerra?: string
           pelotao_secao?: string | null
           posto_graduacao?: string
-          telefone?: string
+          telefone?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -219,6 +219,7 @@ export type Database = {
           acrescimo: number
           cancelada_em: string | null
           created_at: string
+          descricao: string | null
           forma_pagamento: string
           id: string
           militar_id: string | null
@@ -231,6 +232,7 @@ export type Database = {
           acrescimo?: number
           cancelada_em?: string | null
           created_at?: string
+          descricao?: string | null
           forma_pagamento: string
           id?: string
           militar_id?: string | null
@@ -242,6 +244,7 @@ export type Database = {
           acrescimo?: number
           cancelada_em?: string | null
           created_at?: string
+          descricao?: string | null
           forma_pagamento?: string
           id?: string
           militar_id?: string | null
@@ -291,6 +294,15 @@ export type Database = {
       cancelar_venda: {
         Args: { p_motivo: string; p_venda_id: string }
         Returns: undefined
+      }
+      lancar_fiado_com_data: {
+        Args: {
+          p_data: string
+          p_descricao?: string
+          p_militar_id: string
+          p_valor: number
+        }
+        Returns: string
       }
       registrar_pagamento: {
         Args: { p_forma: string; p_militar_id: string; p_valor: number }
