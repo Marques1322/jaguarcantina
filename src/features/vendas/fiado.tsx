@@ -5,6 +5,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   FileText,
   HandCoins,
   LoaderCircle,
@@ -33,23 +34,15 @@ import {
   formatDataHora,
   linkWhatsApp,
   mensagemDeErro,
-  montarMensagem,
   parseValor,
   somar,
   type FormaRecebimento,
 } from "./utils";
+import { combinaBusca, pixDaDivida, textoCobranca } from "./cobranca";
 
 function cobranca(s: Saldo, cfg: Configuracoes) {
   if (!s.telefone) return null;
-  return linkWhatsApp(
-    s.telefone,
-    montarMensagem(cfg.mensagem_cobranca, {
-      posto: s.posto_graduacao,
-      nome_guerra: s.nome_guerra,
-      saldo: s.saldo,
-      chave_pix: cfg.chave_pix,
-    }),
-  );
+  return linkWhatsApp(s.telefone, textoCobranca(s, cfg));
 }
 
 export function FiadoPage() {
@@ -59,8 +52,7 @@ export function FiadoPage() {
   const [extrato, setExtrato] = useState<Saldo | null>(null);
   const [sequencia, setSequencia] = useState<number | null>(null);
 
-  const t = busca.trim().toLowerCase();
-  const lista = t ? saldos.filter((s) => s.nome_guerra.toLowerCase().includes(t)) : saldos;
+  const lista = saldos.filter((s) => combinaBusca(s, busca));
   const total = somar(saldos.map((s) => s.saldo));
   const atualSeq = sequencia !== null ? saldos[sequencia] : undefined;
 
@@ -93,11 +85,17 @@ export function FiadoPage() {
           mensagem de cobrança.
         </p>
       )}
+      {cfg.chave_pix && (!cfg.nome_recebedor || !cfg.cidade_recebedor) && (
+        <p className="mt-4 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+          Preencha nome e cidade do recebedor em Configurações para a cobrança levar o Pix copia e
+          cola com o valor exato.
+        </p>
+      )}
       <label className="relative my-6 block">
         <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
         <Input
           aria-label="Buscar militar"
-          placeholder="Buscar por nome de guerra..."
+          placeholder="Buscar por nome de guerra ou nome completo..."
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
           className="h-10 bg-card pl-10"
@@ -116,6 +114,9 @@ export function FiadoPage() {
             >
               <div>
                 <p className="font-semibold">{s.nome_guerra}</p>
+                {s.nome_completo && (
+                  <p className="text-sm text-muted-foreground">{s.nome_completo}</p>
+                )}
                 <p className="mt-1 text-xs text-muted-foreground">
                   {s.posto_graduacao} · {s.telefone || "sem telefone"}
                 </p>
@@ -164,6 +165,9 @@ export function FiadoPage() {
                 <p className="font-semibold">
                   {atualSeq.posto_graduacao} {atualSeq.nome_guerra}
                 </p>
+                {atualSeq.nome_completo && (
+                  <p className="text-sm text-muted-foreground">{atualSeq.nome_completo}</p>
+                )}
                 <p className="mt-1 text-2xl font-bold tabular-nums">{formatBRL(atualSeq.saldo)}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {atualSeq.telefone || "Sem telefone: cobre pessoalmente e clique em Pular."}
@@ -229,15 +233,17 @@ function ExtratoDialog({
   const [cancelando, setCancelando] = useState<string | null>(null);
   const [erroCancel, setErroCancel] = useState("");
 
+  const pixTotal = pixDaDivida({ nome_guerra: saldo.nome_guerra, saldo: atual }, cfg);
+
   const pagar = useMutation({
-    mutationFn: async () => {
-      const v = parseValor(valor);
+    mutationFn: async (rapido?: { valor: number; forma: FormaRecebimento }) => {
+      const v = rapido ? rapido.valor : parseValor(valor);
       if (!v || v <= 0) throw new Error("Informe um valor positivo.");
       if (v > atual) throw new Error(`O valor é maior que o saldo devedor (${formatBRL(atual)}).`);
       const r = await supabase.rpc("registrar_pagamento", {
         p_militar_id: saldo.militar_id,
         p_valor: v,
-        p_forma: forma,
+        p_forma: rapido ? rapido.forma : forma,
       });
       if (r.error) throw new Error(mensagemDeErro(r.error));
       return v;
@@ -266,7 +272,7 @@ function ExtratoDialog({
   function enviar(e: FormEvent) {
     e.preventDefault();
     setErro("");
-    pagar.mutate();
+    pagar.mutate(undefined);
   }
 
   return (
@@ -277,13 +283,57 @@ function ExtratoDialog({
             Extrato · {saldo.posto_graduacao} {saldo.nome_guerra}
           </DialogTitle>
           <DialogDescription>
+            {saldo.nome_completo && (
+              <>
+                {saldo.nome_completo}
+                <br />
+              </>
+            )}
             Saldo devedor atual:{" "}
             <strong className="text-foreground tabular-nums">{formatBRL(atual)}</strong>
           </DialogDescription>
 
           {atual > 0 && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Button
+                className="h-11"
+                disabled={pagar.isPending}
+                onClick={() => {
+                  setErro("");
+                  if (
+                    window.confirm(
+                      `Confirmar que ${saldo.nome_guerra} pagou ${formatBRL(atual)} via Pix? O saldo será zerado.`,
+                    )
+                  )
+                    pagar.mutate({ valor: atual, forma: "pix" });
+                }}
+              >
+                {pagar.isPending ? <LoaderCircle className="animate-spin" /> : <Check />}
+                Recebi Pix de {formatBRL(atual)}
+              </Button>
+              <Button
+                variant="outline"
+                className="h-11"
+                disabled={!pixTotal}
+                title={pixTotal ? undefined : "Configure o Pix em Configurações"}
+                onClick={async () => {
+                  if (!pixTotal) return;
+                  try {
+                    await navigator.clipboard.writeText(pixTotal);
+                    toast.success("Pix copia e cola copiado.");
+                  } catch {
+                    toast.error("Não foi possível copiar.");
+                  }
+                }}
+              >
+                <Copy /> Copiar Pix do valor
+              </Button>
+            </div>
+          )}
+
+          {atual > 0 && (
             <form onSubmit={enviar} className="grid gap-3 rounded-md border p-4">
-              <p className="text-sm font-semibold">Registrar pagamento</p>
+              <p className="text-sm font-semibold">Registrar outro valor (pagamento parcial)</p>
               <div className="grid grid-cols-[1fr_auto] gap-2">
                 <label className="relative">
                   <span className="absolute left-3 top-2.5 text-sm text-muted-foreground">R$</span>

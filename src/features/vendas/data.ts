@@ -101,6 +101,7 @@ export type Saldo = {
   militar_id: string;
   posto_graduacao: string;
   nome_guerra: string;
+  nome_completo: string | null;
   telefone: string;
   ativo: boolean;
   total_fiado: number;
@@ -119,10 +120,18 @@ export const saldosOptions = () =>
         .gt("saldo", 0)
         .order("saldo", { ascending: false });
       if (r.error) throw new Error("Não foi possível carregar o fiado.");
+      const ids = r.data.map((s) => s.militar_id).filter((id): id is string => Boolean(id));
+      const nomes = new Map<string, string | null>();
+      if (ids.length) {
+        const m = await supabase.from("militares").select("id, nome_completo").in("id", ids);
+        if (m.error) throw new Error("Não foi possível carregar o fiado.");
+        for (const x of m.data) nomes.set(x.id, x.nome_completo);
+      }
       return r.data.map((s) => ({
         militar_id: s.militar_id ?? "",
         posto_graduacao: s.posto_graduacao ?? "",
         nome_guerra: s.nome_guerra ?? "",
+        nome_completo: nomes.get(s.militar_id ?? "") ?? null,
         telefone: s.telefone ?? "",
         ativo: s.ativo ?? true,
         total_fiado: Number(s.total_fiado ?? 0),

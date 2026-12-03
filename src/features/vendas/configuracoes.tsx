@@ -141,7 +141,9 @@ export function ConfiguracoesPage() {
           />
           <p className="text-xs font-normal text-muted-foreground">
             Campos disponíveis: <code>{"{posto}"}</code>, <code>{"{nome_guerra}"}</code>,{" "}
-            <code>{"{saldo}"}</code>, <code>{"{chave_pix}"}</code>
+            <code>{"{saldo}"}</code>, <code>{"{chave_pix}"}</code>. O Pix copia e cola com o valor
+            exato da dívida (identificado como FIADO + nome de guerra) é anexado automaticamente no
+            final.
           </p>
         </div>
         <div className="rounded-md border bg-muted/40 p-4 text-sm">
