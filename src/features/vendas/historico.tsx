@@ -18,6 +18,73 @@ import {
   type FormaPagamento,
 } from "./utils";
 
+/**
+ * Cancela a venda. Se for fiado já pago, estorna antes os pagamentos mais recentes
+ * necessários (e registra de novo a sobra que pagava outras compras), para o saldo
+ * não ficar negativo. Retorna o valor a devolver ao militar.
+ */
+async function cancelarVendaComEstorno(
+  id: string,
+  motivo: string,
+  venda?: { forma_pagamento: string; militar_id: string | null; total: number },
+) {
+  const cancelarVenda = async () => {
+    const r = await supabase.rpc("cancelar_venda", { p_venda_id: id, p_motivo: motivo });
+    if (r.error) throw new Error(mensagemDeErro(r.error));
+  };
+  if (!venda || venda.forma_pagamento !== "fiado" || !venda.militar_id || !motivo.trim()) {
+    await cancelarVenda();
+    return 0;
+  }
+  const militarId = venda.militar_id;
+  const total = Number(venda.total);
+  const s = await supabase.rpc("saldo_militar", { p_militar_id: militarId });
+  if (s.error) throw new Error(mensagemDeErro(s.error));
+  const saldo = Number(s.data);
+  const falta = Math.round((total - saldo) * 100) / 100;
+  if (falta <= 0) {
+    await cancelarVenda();
+    return 0;
+  }
+
+  const p = await supabase
+    .from("pagamentos")
+    .select("id, valor, forma")
+    .eq("militar_id", militarId)
+    .eq("status", "ativo")
+    .order("created_at", { ascending: false });
+  if (p.error) throw new Error(mensagemDeErro(p.error));
+  const estornar: { id: string; valor: number; forma: string }[] = [];
+  let soma = 0;
+  for (const pg of p.data) {
+    if (soma >= falta) break;
+    estornar.push({ id: pg.id, valor: Number(pg.valor), forma: pg.forma });
+    soma = Math.round((soma + Number(pg.valor)) * 100) / 100;
+  }
+  if (soma < falta) throw new Error("Não foi possível encontrar o pagamento desta venda.");
+
+  for (const pg of estornar) {
+    const r = await supabase.rpc("cancelar_pagamento", {
+      p_pagamento_id: pg.id,
+      p_motivo: `Estorno: venda cancelada (${motivo.trim()})`,
+    });
+    if (r.error) throw new Error(mensagemDeErro(r.error));
+  }
+  await cancelarVenda();
+
+  // O que sobrou dos pagamentos estornados pagava outras compras: registra de novo.
+  const sobra = Math.round((soma - falta) * 100) / 100;
+  if (sobra > 0) {
+    const r = await supabase.rpc("registrar_pagamento", {
+      p_militar_id: militarId,
+      p_valor: sobra,
+      p_forma: estornar.at(-1)?.forma ?? "pix",
+    });
+    if (r.error) throw new Error(mensagemDeErro(r.error));
+  }
+  return falta;
+}
+
 const selectClass =
   "h-10 w-full rounded-md border border-input bg-card px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
@@ -38,12 +105,16 @@ export function VendasPage() {
 
   const cancelar = useMutation({
     mutationFn: async ({ id, motivo }: { id: string; motivo: string }) => {
-      const r = await supabase.rpc("cancelar_venda", { p_venda_id: id, p_motivo: motivo });
-      if (r.error) throw new Error(mensagemDeErro(r.error));
+      const venda = vendas.find((v) => v.id === id);
+      return cancelarVendaComEstorno(id, motivo, venda);
     },
-    onSuccess: async () => {
+    onSuccess: async (estornado) => {
       setCancelando(null);
-      toast.success("Venda cancelada. Estoque reposto.");
+      toast.success(
+        estornado > 0
+          ? `Venda cancelada e estoque reposto. Devolva ${formatBRL(estornado)} ao militar (o pagamento foi estornado).`
+          : "Venda cancelada. Estoque reposto.",
+      );
       await atualizarMovimento(queryClient);
     },
     onError: (e) => setErro(mensagemDeErro(e)),
@@ -211,7 +282,7 @@ export function VendasPage() {
         key={cancelando ?? "nenhum"}
         aberto={cancelando !== null}
         titulo="Cancelar venda"
-        descricao="A venda fica no histórico como cancelada e o estoque é reposto."
+        descricao="A venda fica no histórico como cancelada e o estoque é reposto. Se for fiado já pago, o pagamento é estornado automaticamente."
         pendente={cancelar.isPending}
         erro={erro}
         onFechar={() => setCancelando(null)}
